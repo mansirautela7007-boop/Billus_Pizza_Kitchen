@@ -92,7 +92,7 @@ function alignServeLabels(){
   if(ll.length===2&&!(nat[0].cx+nat[0].w/2<=nat[1].cx-nat[1].w/2||nat[1].cx+nat[1].w/2<=nat[0].cx-nat[0].w/2)) return;   // stacked (narrow screens): leave them be
   nat.forEach(n=>{ if(n.top>serveLine.y) serveLine.y=n.top; });
   ll.forEach((e,k)=>{ const a=anchor(e).getBoundingClientRect(), dx=(a.left+a.width/2)-nat[k].cx, dy=serveLine.y-nat[k].top;
-    const want=`calc(-50% + ${dx.toFixed(1)}px) ${dy.toFixed(1)}px`; if(e.style.getPropertyValue("translate")!==want) e.style.setProperty("translate",want,"important"); }); }
+    const want=`calc(-50% + ${dx.toFixed(1)}px) calc(${dy.toFixed(1)}px - clamp(30px, calc(6.4 * var(--vh)), 58px))`;   /* review 10: the labels sit a little higher */ if(e.style.getPropertyValue("translate")!==want) e.style.setProperty("translate",want,"important"); }); }
 setInterval(alignServeLabels,60); addEventListener("resize",()=>{ serveLine.y=-Infinity; alignServeLabels(); });
 new MutationObserver(()=>alignServeLabels()).observe(document.body,{subtree:true,childList:true});
 

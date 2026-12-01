@@ -21,7 +21,7 @@ body{margin:0;font:14px system-ui,-apple-system,sans-serif}
 img{max-width:100%}
 [hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="assets/ui/tokens.css?v=ds10">
+<link rel="stylesheet" href="assets/ui/tokens.css?v=ds28">
 </head>
 <body>
 <script>
@@ -2105,7 +2105,7 @@ function armIdle2(){ const key=S.gen+":"+S.phase; IDLE2.key=key; clearTimeout(ID
   IDLE2.t=setTimeout(function nudge(){
     if(IDLE2.key!==S.gen+":"+S.phase) return;
     if(!$("tut").hidden||!$("story").hidden||PAUSE.on||document.getElementById("phand")){ IDLE2.t=setTimeout(nudge,4000); return; }
-    if(S.phase==="build"){ say("Tap a stack to add a slice.","","noori"); ["a","b"].forEach(sd=>{ const s=$("stack-"+sd); if(s) bump(s,"hint",2600); }); }
+    if(S.phase==="build"){ say("Tap a slice to take it away.","","noori"); ["a","b"].forEach(sd=>{ const s=$("pie-"+sd); if(s) bump(s,"hint",2600); }); }   // review 4: slices are taken away from a whole pizza
     else if(S.phase==="winner"||S.phase==="finalPick"){ say("Tap the winner.","","noori"); document.querySelectorAll(".side.pick,.fl2 .slot>.fin").forEach(e=>bump(e,"glow",2200)); }
     else if(S.phase==="order"){ say("Drag the cards into order, from smallest to greatest.","","noori"); document.querySelectorAll(".fl2 .slot:not(:has(.fin))").forEach(e=>bump(e,"over",2200)); }
     else return;
@@ -2204,11 +2204,20 @@ function showFinal(){
   // Billu announces the Final on this screen (no separate empty screen), then Noori says what to do
   const g=S.gen, ORDER="They each ate one piece, but from pizzas cut differently. Put them in order, from smallest to greatest!";
   Sound.drum(); say("The Golden Trophy Final! Our top medal winners eat one more time!","","billu");
-  let said=false; const next=()=>{ if(said||!live(g)||S.phase!=="order") return; said=true; setTimeout(()=>{ if(live(g)&&S.phase==="order"){ say(ORDER,"","noori"); speak(ORDER); document.querySelectorAll(".fl2 .scale5 span").forEach(e=>bump(e,"lit",5200)); } },600); };
+  let said=false; const next=()=>{ if(said||!live(g)||S.phase!=="order"||S.oTries) return; said=true; setTimeout(()=>{ if(live(g)&&S.phase==="order"){ say(ORDER,"","noori"); speak(ORDER); document.querySelectorAll(".fl2 .scale5 span").forEach(e=>bump(e,"lit",5200)); } },600); };
   VOICE.play("billu",S.sayPlain,next); setTimeout(next,5200);   // after Billu's line (or 5 s at most)
   button("order",false,false,checkOrder);
   wireFinal();
 }
+/* review 4: the slice each finalist ate, drawn on its card at one common scale (a dashed line shows the whole pizza) */
+function finPieces(){ document.querySelectorAll(".fl2 .fin").forEach(c=>{ if(c.querySelector(".fpc")) return; const f=FINALISTS[+c.dataset.i]; if(!f) return;
+    const C=100,R=74, th=2*Math.PI*f.n/f.d, a0=-Math.PI/2-th/2, a1=a0+th, big=th>Math.PI?1:0, id=uid("fp"), pt=(a,r)=>`${(C+r*Math.cos(a)).toFixed(1)} ${(C+r*Math.sin(a)).toFixed(1)}`;
+    c.insertAdjacentHTML("beforeend",`<span class="fpc" aria-hidden="true"><svg viewBox="20 18 160 88"><circle cx="${C}" cy="${C}" r="${R}" fill="rgba(255,248,230,.55)" stroke="#B07A44" stroke-width="3" stroke-dasharray="7 6"/>
+      <defs><clipPath id="${id}"><path d="M${C} ${C}L${pt(a0,R)}A${R} ${R} 0 ${big} 1 ${pt(a1,R)}Z"/></clipPath></defs>
+      <image href="${HD}pizza_round.webp" x="${C-R}" y="${C-R}" width="${2*R}" height="${2*R}" clip-path="url(#${id})"/>
+      <path d="M${C} ${C}L${pt(a0,R)}A${R} ${R} 0 ${big} 1 ${pt(a1,R)}Z" fill="none" stroke="#5A2A0E" stroke-width="3" stroke-linejoin="round"/></svg></span>`);
+    c.setAttribute("aria-label",c.getAttribute("aria-label").replace(/\.?$/,"")+". Its slice is shown on the card."); bump(c,"glowc",1100); });
+  const v=document.querySelector(".view.fl2"); if(v) v.classList.add("pcs"); }
 function placed(){ return [0,1,2,3,4].map(s=>{ const c=$("slot-"+s).querySelector(".fin"); return c?+c.dataset.i:null; }); }
 function putIn(card,slot){
   const home=$("home-"+card.dataset.i);
@@ -2240,6 +2249,8 @@ function wireFinal(){
           if(card.parentNode.classList.contains("slot")){ putIn(card,null); return; }
           view.querySelectorAll(".fin.sel").forEach(c=>c.classList.remove("sel"));
           card.classList.add("sel"); S.sel=card; Sound.pick(); return; }
+        // review 4: while the hand shows how, only the card it carries goes in, and only into the place it points at; any other drop snaps back
+        if(over&&LOCK2&&LOCK2.isConnected&&(over!==LOCK2||card!==LOCK)){ const h=$("phand"); if(h){ h.classList.remove("nudge"); void h.offsetWidth; h.classList.add("nudge"); } return; }
         if(over) putIn(card,over);
       };
       window.addEventListener("pointermove",move);
@@ -2248,7 +2259,9 @@ function wireFinal(){
     });
   });
   view.querySelectorAll(".slot").forEach(sl=>sl.addEventListener("click",e=>{
-    if(S.phase!=="order"||!S.sel||e.target.closest(".fin")) return; putIn(S.sel,sl); }));
+    if(S.phase!=="order"||!S.sel||e.target.closest(".fin")) return;
+    if(LOCK2&&LOCK2.isConnected&&(sl!==LOCK2||S.sel!==LOCK)) return;   // review 4: with the hand showing, only its card into its place
+    putIn(S.sel,sl); }));
 }
 /* once the order is right, the board (cards + Smallest/Greatest) slides to the centre of the screen and stays there */
 function centreBoard(g){
@@ -2276,15 +2289,12 @@ async function checkOrder(){
   S.oTries++; S.tries++; Sound.bad(); guideMood("hmm");
   const wrong=p.map((v,s)=>v!==want[s]?v:null).filter(v=>v!==null);
   wrong.forEach(i=>bump($("fin-"+i),"bad",600));
-  if(S.oTries===1){ say("Oops! Try again.","bad","noori"); document.querySelectorAll(".fin .mini .fr b:last-child").forEach(b=>bump(b,"blink",2400)); }   // the denominators light up
-  else { say("Same numerator? The smaller denominator means bigger parts. Start with the biggest denominator: that's the smallest piece.","bad","noori");
-    // the sheet: "round diagrams of all five fractions, from 1/6 to 1/2". Shown on the cards' own pizzas instead:
-    // they light up one by one, smallest piece first, twice
-    const tries=S.oTries; if(tries===2)
-    want.forEach((fi,k)=>setTimeout(()=>{ if(!live(g)||S.phase!=="order"||S.oTries!==tries) return; bump($("fin-"+fi),"glowc",1100); },900+k*900)); }
+  // review 4: 1st wrong attempt, the rule; 2nd, a picture of each card's slice appears on the card (all at the same scale) so they can be compared; 3rd, the hand (below)
+  if(S.oTries===1){ say("Check again! The smaller the denominator, the bigger the piece.","bad","noori"); document.querySelectorAll(".fin .mini .fr b:last-child").forEach(b=>bump(b,"blink",2400)); }   // the denominators light up
+  else if(S.oTries===2){ say("Check the size of each slice and arrange them from smallest to biggest.","bad","noori"); finPieces(); }
   await wait(650); if(!live(g)) return;
-  wrong.forEach(i=>putIn($("fin-"+i),null));
-  p.forEach((v,s)=>{ if(v!==null&&!wrong.includes(v)) $("fin-"+v).classList.add("lock"); });
+  // review 4: every wrong attempt sends every card back to where it started
+  p.forEach(i=>{ if(i===null) return; const c=$("fin-"+i); c.classList.remove("lock"); putIn(c,null); });
   if(S.oTries>=3){   // third wrong attempt: show how, smallest first
     say("Let me show you! Follow the hand. The biggest denominator is the smallest piece: 1/6, then 1/5, 1/4, 1/3 and 1/2.","bad","noori");
     dragGuide(g,want); }
@@ -2692,7 +2702,7 @@ function sLine(who,text){ nooriTalk(who==="noori"?text:null);
   sBubbleSay(STORY.cast[who],name,text);
   if(STORY.inPicture) $("ssub").classList.add("bub");
   if(STORY.talkOff) STORY.talkOff();
-  sTalk(STORY.cast[who],text,who); $("sNext").classList.remove("wait"); autoClick($("sNext"),text,1500);   // review 2: 1.5 s to look after each line
+  sTalk(STORY.cast[who],text,who); $("sNext").classList.remove("wait"); autoClick($("sNext"),text,800);   /* review 10: the story moved too slowly (1.5 s -> 0.8 s after a line) */   // review 2: 1.5 s to look after each line
   return W(new Promise(r=>{ STORY.next=r; })).finally(()=>sSpot(null));
 }
 
@@ -2793,7 +2803,7 @@ function sMarkSpeaker(e){
     m.style.left=p.x+"%"; m.style.top=(100-p.y-1.5)+"%"; STORY.spkRaf=requestAnimationFrame(follow); };
   follow();
 }
-function sTitle(small,big){ const t=sAdd(`<div class="stitle"><div><small>${small}</small><b>${big}</b></div></div>`,30); setTimeout(()=>t.remove(),2700); return W(sleep(2300)); }
+function sTitle(small,big){ const t=sAdd(`<div class="stitle"><div><small>${small}</small><b>${big}</b></div></div>`,30); setTimeout(()=>t.remove(),2700); return W(sleep(1380)); }
 /* a full-screen story picture that flashes in over the scene; returns a function that fades it out */
 function sShot(src){
   const el=document.createElement("div"); el.className="sshot"; el.innerHTML=`<img src="${src}" alt="">`;
@@ -2844,7 +2854,7 @@ function carrySlices(e){ e.querySelector(".parts").insertAdjacentHTML("beforeend
 async function eatPiece(pz,i){
   const g=pcOf(pz,i); SFX.chomp();
   g.style.transform="translate(0,-260px) scale(.4)"; g.style.opacity="0";
-  await W(sleep(650));
+  await W(sleep(390));
   pz.querySelector(".hole").insertAdjacentHTML("beforeend",`<path class="holep" d="${pz._pieces[i]}" fill="rgba(255,230,140,0)" stroke="#E0A020" stroke-width="10" stroke-dasharray="26 18" opacity="0"/>`);
 }
 function showHoles(pz){ pz.querySelectorAll(".holep").forEach(h=>{ h.setAttribute("opacity","1"); h.setAttribute("fill","rgba(255,226,120,.55)");
@@ -2889,7 +2899,7 @@ async function storyContext2(){
     $("sworld").appendChild(el); SFX.whoosh(); void el.offsetWidth; el.classList.add("in"); return el; };
   const say=async(who,box,text)=>{ const a=anchor(...box); a._key=who; STORY.cast[who]=a; await sLine(who,text); a.remove(); };
   const next=async(prev,src)=>{ const el=document.createElement("div"); el.className="sshot"; el.innerHTML=`<img src="${src}" alt="">`;
-    await W(sleep(800)); await W(sceneBook(prev,el)); return el; };   // review 2: the page turns sooner   // the picture turns like a page of a book onto the next scene
+    await W(sleep(480)); await W(sceneBook(prev,el)); return el; };   // review 2: the page turns sooner   // the picture turns like a page of a book onto the next scene
   // 1. evening at the kitchen: the "Big Eater Contest!" banner and the golden trophy; the customers cheer
   let sc=shot("assets/story/l2_scene1.webp?v=6a7323ba"); SFX.cheer();
   let keep=[anchor(31,25,36,15),anchor(48,41,10,26)];   // the banner and the trophy stay clear of the bubble
@@ -2901,7 +2911,7 @@ async function storyContext2(){
   await say("billu",[47,17,15,32],"Ready… eat!"); keep.forEach(a=>a.remove());
   // review 2: the scene stays still, but we hear both of them eating: chomps and munches, one after the other
   if(window.KSFX) for(let i=0;i<7;i++){ const n=["chomp","munch","nibble"][i%3]; KSFX.play(n,{delay:i*.42,rate:i%2?1.15:.9,vol:.55}); }
-  await W(sleep(3000));
+  await W(sleep(1800));
   // 3. the scoreboard: Monty 1/8, Ant 1/4; Billu hands Monty the trophy
   sc=await next(sc,"assets/story/l2_scene3.webp?v=3efa1d8f"); SFX.cheer();
   keep=[anchor(18,27,27,47),anchor(70,36,27,50)];   // Monty with his medal and the scoreboard stay clear
@@ -2971,17 +2981,17 @@ function tutSay(who,text,opts={}){ nooriTalk(who==="noori"?text:null);
   const p=$("tutLine"); p.className=opts.bad?"bad in":"in"; void p.offsetWidth;
   p.innerHTML=fracify(noNames(text));   // the panel shows only the words, never the speaker's name
   speak(text,who);
-  const b=$("tutNext"); b.hidden=!!opts.wait; b.innerHTML=(opts.label||"NEXT")+" "+ARROW_T; b._auto=(b._auto||0)+1; if(!opts.wait) autoClick(b,text,2500);   // tutorial: 2.5 s to look after each line
+  const b=$("tutNext"); b.hidden=!!opts.wait; b.innerHTML=(opts.label||"NEXT")+" "+ARROW_T; b._auto=(b._auto||0)+1; if(!opts.wait) autoClick(b,text,1200);   // tutorial: 1.2 s to look after each line (review 8: 2.5 s made the lesson feel late)
   return opts.wait ? Promise.resolve() : new Promise(res=>{ tutNext=res; });
 }
 async function rollScroll(open,gen){
   const t=$("tut"), rig=t.querySelector(".rig");
   if(open){
     t.hidden=false; t.style.setProperty("--u",0); void t.offsetWidth; t.classList.add("on");
-    await tw(900,k=>{ rig.style.transform=`translateY(calc(${(-110*(1-k)).toFixed(2)}*var(--vh)))`; },easeOutBack);
+    await tw(700,k=>{ rig.style.transform=`translateY(calc(${(-110*(1-k)).toFixed(2)}*var(--vh)))`; },easeOutBack);   // review 8: the scroll opens in about 1.4 s (was 2 s)
     if(gen!==TUT2.gen) return;
     Sound.plop();
-    await tw(1100,k=>t.style.setProperty("--u",k.toFixed(4)),easeInOut);
+    await tw(700,k=>t.style.setProperty("--u",k.toFixed(4)),easeInOut);
     t.classList.add("open");
   } else {
     await CURTAIN.cover();
@@ -3086,11 +3096,23 @@ async function runLearning2(ok){
   // 2. cut into 8 and 4; the slice each one ate glows
   stage(`<div class="l2row">${side("monty",l2Pizza(8,{lit:[0]}),l2Card(1,8),"l2a")}${side("ant",l2Pizza(4,{lit:[0]}),l2Card(1,4),"l2b")}</div>`);
   await Promise.all([say("noori","Monty ate 1 slice out of 8. The ant ate 1 slice out of 4."),l2Eat(L,ok)]); if(!ok()) return;
-  // 3. the learner taps the plate of whoever ate more
-  ["l2a","l2b"].forEach(id=>$(id).classList.add("pick"));
+  // 3. the learner picks whoever ate more. Review 9: each side (picture, pizza, card) is one selectable card with a radio name pill
+  //    (the cards are drawn by the REVIEW 9 script at the end, for every "who ate more" choice in the level)
+  [["l2a","monty",1,8],["l2b","ant",1,4]].forEach(([id,k,n,d])=>{ const e=$(id); e.classList.add("pick"); e.dataset.r9name=NAMES[k]; e.dataset.r9label=`${NAMES[k]} ate ${n}/${d}`;
+    e.tabIndex=0; e.setAttribute("role","button"); e.onkeydown=ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); if(e.onclick) e.onclick(); } }; });
+  L.classList.add("r9choose");
   tutSay("noori","Who ate more? Tap their plate.",{wait:true});
-  const pick=await new Promise(r=>{ ["l2a","l2b"].forEach(id=>$(id).onclick=()=>r(id)); }); if(!ok()) return;
-  ["l2a","l2b"].forEach(id=>{ $(id).classList.remove("pick"); $(id).onclick=null; }); Sound.pop&&Sound.pop();
+  let picked=false;
+  // the fun spotlight on the new thing to do: the two cards' name pills (not while BACK winds the lesson forward). Ringing the whole tall
+  // cards put the tag over the lesson's line box and drew a big oval across the pictures; the pills sit at each card's foot, inside it
+  setTimeout(()=>{ const cs=["l2a","l2b"].map(id=>$(id)&&$(id).querySelector(":scope>.r9card .r9pill")).filter(Boolean);
+    if(ok()&&!picked&&cs.length===2&&!(window.TUT_RW&&TUT_RW.ff)&&window.DSSpot&&DSSpot.fun) DSSpot.fun.show(cs,{tag:"Tap who ate more!",ms:14000,until:()=>picked||!ok()||!cs[0].isConnected}); },450);
+  const pick=await new Promise(r=>{ ["l2a","l2b"].forEach(id=>$(id).onclick=()=>r(id)); });
+  picked=true; if(window.DSSpot&&DSSpot.fun) DSSpot.fun.stop(); if(!ok()) return;
+  ["l2a","l2b"].forEach(id=>{ $(id).onclick=null; $(id).onkeydown=null; }); Sound.pop&&Sound.pop();
+  { const c=$(pick)&&$(pick).querySelector(":scope>.r9card"); if(c){ c.classList.add(pick==="l2b"?"r9ok":"r9no"); ["l2a","l2b"].forEach(id=>$(id).classList.add("r9done")); await wait(650); if(!ok()) return; } }
+  ["l2a","l2b"].forEach(id=>$(id).classList.remove("pick"));
+  L.classList.remove("r9choose");
   // 4. the two eaten slices side by side
   stage(`<div class="l2row">${side("monty",l2Slice(8),l2Card(1,8))}${side("ant",l2Slice(4),l2Card(1,4),"l2big")}</div>`);
   { const sl=$("l2big").querySelector(".l2sl"); if(sl) sl.classList.add("slglow"); }   // review 2: only the bigger slice pulses, not the ant
@@ -3103,13 +3125,15 @@ async function runLearning2(ok){
   Sound.win&&Sound.win(); confetti();
   await say("noori","The ant is the winner!"); if(!ok()) return;
   // 7. the rule card: same numerator, different denominators
-  stage(`<div class="l2rules">${ruleCard("n").replace(/ id="rule-\w+"/,"")}</div><div class="l2more l2wide"><div class="l2pc">${l2Pizza(4,{lit:[0]})}${l2Card(1,4)}</div><span>is more than</span><div class="l2pc">${l2Pizza(8,{lit:[0]})}${l2Card(1,8)}</div></div>`);
-  await say("noori","Same number of parts, but different denominators? Then compare the size of the parts. A bigger denominator means smaller parts."); if(!ok()) return;
+  // review 8: "1/4 > 1/8" in one tidy row: each pizza with its card, a big ">" badge and "is more than" in dark ink between them
+  const GT=(late)=>`<div class="r8gt${late?" late":""}" aria-hidden="true"><b>&gt;</b><span>is more than</span></div>`;
+  stage(`<div class="r8cmp" role="img" aria-label="1/4 is more than 1/8"><div class="r8fr">${l2Pizza(4,{lit:[0]})}${l2Card(1,4)}</div>${GT()}<div class="r8fr">${l2Pizza(8,{lit:[0]})}${l2Card(1,8)}</div></div>`);
+  await say("noori","Comparing fractions with different denominators? Then compare the size of the parts. A bigger denominator means smaller parts."); if(!ok()) return;
   // 8. the second match: Tez 3/8 and Jhumru 5/8; the second rule card joins the first
-  L.classList.add("tight"); stage(`<div class="l2row">${side("tez",l2Pizza(8,{lit:[0,1,2]}),l2Card(3,8))}${side("jhumru",l2Pizza(8,{lit:[0,1,2,3,4]}),l2Card(5,8))}</div>
-    <div class="l2more">${l2Card(5,8)}<span>is more than</span>${l2Card(3,8)}</div>
-    <div class="l2rules two">${ruleCard("n").replace(/ id="rule-\w+"/,"")}${ruleCard("d").replace(/ id="rule-\w+"/,"")}</div>`);
-  await Promise.all([say("noori","Same denominator? Then the parts are the same size. Just compare the numerators. Five-eighths is more than three-eighths."),l2Eat(L,ok)]); if(!ok()) return;
+  // review 8: the same tidy row: Jhumru (5/8) on the left, Tez (3/8) on the right, so it reads "5/8 > 3/8"; the ">" pops in once both have eaten
+  stage(`<div class="r8cmp r8duel" role="img" aria-label="5/8 is more than 3/8">${side("jhumru",l2Pizza(8,{lit:[0,1,2,3,4]}),l2Card(5,8))}${GT(true)}${side("tez",l2Pizza(8,{lit:[0,1,2]}),l2Card(3,8))}</div>`);
+  await Promise.all([say("noori","Same denominator? Then the parts are the same size. Just compare the numerators. Five-eighths is more than three-eighths."),
+    l2Eat(L,ok).then(()=>{ const g=L.querySelector(".r8gt.late"); if(g&&ok()){ g.classList.add("on"); Sound.pop&&Sound.pop(); } })]); if(!ok()) return;
   // 9. more contestants line up
   stage(`<div class="l2line">${["squirrel","peacock","madhu","hippo","mouse","bijli"].map((k,i)=>`<div class="l2ava" style="animation-delay:${i*.12}s"><img src="${A}${k}.webp" alt=""></div>`).join("")}</div>`);
   L.classList.remove("tight");
@@ -4840,31 +4864,31 @@ function placeCounters(){ ["a","b"].forEach(sd=>{ const w=$("r3cntw-"+sd), side=
 addEventListener("resize",()=>setTimeout(placeCounters,60));
 function paintPlates(st){ if(!st||!st.a) return; requestAnimationFrame(placeCounters);
   ["a","b"].forEach(sd=>{ const o=st[sd], c=$("r3cnt-"+sd), w=$("r3cntw-"+sd), rs=$("r3reset-"+sd), pie=$("pie-"+sd); const x=S.cnt[sd]||0;
-    if(w){ w.hidden=S.phase!=="build"; c.innerHTML=`Slices: <b>${x}</b> of ${o.n}`; c.classList.toggle("full",x===o.n); rs.hidden=!(x>0&&!(S.locked&&S.locked[sd])); }
-    if(pie){ pie.setAttribute("role","button"); pie.setAttribute("tabindex",S.phase==="build"&&x>0&&!(S.locked&&S.locked[sd])?"0":"-1");
-      pie.setAttribute("aria-label",`${Who(o.k)}’s plate: ${x} ${sl(x)} of 1/${o.d}. Press to take one off.`); } });
+    if(w){ w.hidden=S.phase!=="build"; c.innerHTML=`Eaten: <b>${x}</b> of ${o.n}`; c.classList.toggle("full",x===o.n); rs.hidden=!(x>0&&!(S.locked&&S.locked[sd])); }
+    if(pie){ pie.setAttribute("role","button"); pie.setAttribute("tabindex",S.phase==="build"&&!(S.locked&&S.locked[sd])?"0":"-1");   // review 4: the pizza starts whole; Enter takes a slice away, Backspace puts one back
+      pie.setAttribute("aria-label",`${poss(o.k)} pizza: ${x} ${sl(x)} of 1/${o.d} taken away. Press Enter to take one away, Backspace to put one back.`); } });
   const b=$("done"); if(S.phase==="build"&&/CHECK/.test(b.textContent)){ const any=S.cnt.a>0&&S.cnt.b>0; b.hidden=!any; b.classList.toggle("r3pulse",any&&S.cnt.a===st.a.n&&S.cnt.b===st.b.n); }
   else b.classList.remove("r3pulse"); }
 let taught=false, firstHint=false;
 { const sm0=window.showMatch; window.showMatch=function(st,...a){ const r=sm0.call(this,st,...a);
     ["a","b"].forEach(sd=>{ const side=$("side-"+sd); if(!side) return;
-      side.insertAdjacentHTML("beforeend",`<div class="r3cntw" id="r3cntw-${sd}"><div class="r3cnt" id="r3cnt-${sd}">Slices: <b>0</b> of ${st[sd].n}</div>
-        <button class="r3reset" id="r3reset-${sd}" type="button" aria-label="Take all the slices off ${poss(st[sd].k)} plate" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button></div>`);
-      $("r3reset-"+sd).addEventListener("click",e=>{ e.stopPropagation(); if(S.phase!=="build"||(S.locked&&S.locked[sd])) return; S.cnt[sd]=0; drawPie(st,sd,false); Sound.pop(); afterChange(st); announce(`${Who(st[sd].k)}’s plate is empty.`); });
-      $("pie-"+sd).addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.key!==" ") return; e.preventDefault(); removeSlice(st,sd); }); });
+      side.insertAdjacentHTML("beforeend",`<div class="r3cntw" id="r3cntw-${sd}"><div class="r3cnt" id="r3cnt-${sd}">Eaten: <b>0</b> of ${st[sd].n}</div>
+        <button class="r3reset" id="r3reset-${sd}" type="button" aria-label="Put all the slices back on ${poss(st[sd].k)} pizza" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button></div>`);
+      $("r3reset-"+sd).addEventListener("click",e=>{ e.stopPropagation(); if(S.phase!=="build"||(S.locked&&S.locked[sd])) return; S.cnt[sd]=0; drawPie(st,sd,false); Sound.pop(); afterChange(st); announce(`${poss(st[sd].k)} pizza is whole again.`); });
+      /* review 4: Enter / Space on the pizza takes the next slice away (handled in REVIEW 4 below); Backspace puts one back */ });
     paintPlates(st);
-    // P1.12 the first match: the hand shows a stack ("Tap a stack to add a slice.") until the first slice is on a plate
+    // P1.12 the first match: the hand shows a slice of the first pizza ("Tap the slices Tez ate to take them away.") until the first slice is taken away
     if(S.i===0&&!firstHint&&!st.guided){ firstHint=true; const g=S.gen;
       (function w(){ if(!live(g)) return; if(VOICE.busy()||PAUSE.on){ setTimeout(w,150); return; }
-        if(S.cnt.a+S.cnt.b>0) return; say("Tap a stack to add a slice.","","noori");
-        const t=setInterval(()=>{ if(!live(g)||S.phase!=="build"||S.cnt.a+S.cnt.b>0){ clearInterval(t); if(!LOCK){ const h=$("phand"); if(h) h.remove(); } return; } if(!PAUSE.on) pointAt($("stack-a")); },250); })(); }
+        if(S.cnt.a+S.cnt.b>0) return; say(`Tap the slices ${NAMES[st.a.k]} ate to take them away.`,"","noori");
+        const t=setInterval(()=>{ if(!live(g)||S.phase!=="build"||S.cnt.a+S.cnt.b>0){ clearInterval(t); if(!LOCK){ const h=$("phand"); if(h) h.remove(); } return; } if(!PAUSE.on){ const p=$("pie-a"), s=p&&p.querySelector(".sl:not(.tin)>path"); if(s) pointAt(s); } },250); })(); }
     return r; }; }
 { const a0=window.addSlice; window.addSlice=function(st,sd,...a){ const x0=S.cnt[sd]; const r=a0.call(this,st,sd,...a);
-    if(S.cnt[sd]>x0){ announce(`${Who(st[sd].k)}’s plate: ${S.cnt[sd]} ${sl(S.cnt[sd])}.`);
-      if(!taught&&!st.guided){ taught=true; say("Tap a slice on a plate to take it off.","","noori"); } }
+    if(S.cnt[sd]>x0){ announce(`${poss(st[sd].k)} pizza: ${S.cnt[sd]} ${sl(S.cnt[sd])} taken away.`);
+      if(!taught&&!st.guided){ taught=true; say("Tap an empty space to put a slice back.","","noori"); } }
     paintPlates(st); return r; }; }
 { const r0=window.removeSlice; window.removeSlice=function(st,sd,...a){ const x0=S.cnt[sd]; const r=r0.call(this,st,sd,...a);
-    if(S.cnt[sd]<x0) announce(`${Who(st[sd].k)}’s plate: ${S.cnt[sd]} ${sl(S.cnt[sd])}.`); paintPlates(st); return r; }; }
+    if(S.cnt[sd]<x0) announce(`${poss(st[sd].k)} pizza: ${S.cnt[sd]} ${sl(S.cnt[sd])} taken away.`); paintPlates(st); return r; }; }
 { const c0=window.afterChange; window.afterChange=function(st,...a){ const r=c0.call(this,st,...a); paintPlates(st); return r; }; }
 
 /* ===== P1.7 a wrong plate stays, outlined, with exactly what was wrong; it clears after 2.5 s or a tap.
@@ -4874,7 +4898,8 @@ let taught=false, firstHint=false;
     if(okA&&okB){ ["a","b"].forEach(sd=>{ const w=$("r3cntw-"+sd); if(w) w.hidden=true; }); $("done").classList.remove("r3pulse"); return cp0.call(this,st); }
     const g=S.gen; S.tries++; Sound.bad(); guideMood("hmm"); S.phase="checking";
     const wrong=["a","b"].filter(x=>S.cnt[x]!==st[x].n);
-    const line=wrong.map(x=>`You put ${S.cnt[x]} ${sl(S.cnt[x])} on ${poss(st[x].k)} plate. ${Who(st[x].k)} ate ${st[x].n}/${st[x].d}.`).join("  ");
+    // review 4: the child takes away the slices that were eaten. Each part is its own voice line (fewer clips): "Tez ate 3/5." + "You took away 2 slices."
+    const line=wrong.map(x=>`${Who(st[x].k)} ate ${st[x].n}/${st[x].d}.  You took away ${S.cnt[x]} ${sl(S.cnt[x])}.`).join("  ");
     say(line,"bad","noori"); announce(line.replace(/\s{2,}/g," "));
     wrong.forEach(x=>{ $("side-"+x).classList.add("r3wrong"); bump($("num-"+x),"blink",2600); });
     $("done").hidden=true; $("done").classList.remove("r3pulse");
@@ -4889,9 +4914,10 @@ let taught=false, firstHint=false;
     S.phase="build"; S.keepMsg=true; afterChange(st); S.keepMsg=false;
     if(S.tries>=2){ const bad=wrong[0], o=st[bad];
       wrong.forEach(x=>{ const n=$("num-"+x); if(n) n.classList.add("r3glow"); });
-      say(`Look at the top number. Follow the hand: put ${o.n} ${sl(o.n)} on ${poss(o.k)} plate.`,"","noori");
+      say(`Look at the top number. Follow the hand: take away ${o.n} ${sl(o.n)} from ${poss(o.k)} pizza.`,"","noori");
       guide(()=>{ if(!live(g)||S.phase!=="build") return null;
-        for(const sd of [bad, bad==="a"?"b":"a"]){ if(S.cnt[sd]<st[sd].n) return $("stack-"+sd); if(S.cnt[sd]>st[sd].n) return $("pie-"+sd); }
+        for(const sd of [bad, bad==="a"?"b":"a"]){ const p=$("pie-"+sd); if(!p) continue;   // review 4: the hand points at the next slice to take away (or one to put back)
+          if(S.cnt[sd]<st[sd].n) return p.querySelector(".sl:not(.tin)>path")||p; if(S.cnt[sd]>st[sd].n){ const gs=p.querySelectorAll(".sl.tin>path"); return gs[gs.length-1]||p; } }   // (the slice's own outline: the hand lands on that slice)
         return $("done"); }); }
     else say(st.intro,"","billu");
   }; }
@@ -4930,8 +4956,8 @@ function holdNext(ms){ const b=$("done"); b.hidden=true; const g=S.gen; setTimeo
 /* ===== P3.22 the Final works from the keyboard: Enter picks a card, Enter on a place puts it there ===== */
 { const sf0=window.showFinal; window.showFinal=function(...a){ const r=sf0.apply(this,a);
     document.querySelectorAll(".fl2 .slot").forEach((s,i)=>{ s.setAttribute("role","button"); s.setAttribute("tabindex","0"); s.setAttribute("aria-label",`Place ${i+1} of 5`+(i===0?", smallest":i===4?", greatest":""));
-      s.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target===s){ e.preventDefault(); if(S.phase==="order"&&S.sel){ const c=S.sel; putIn(c,s); announce(`${c.getAttribute("aria-label")} is in place ${i+1}.`); } } }); });
-    document.querySelectorAll(".fl2 .fin").forEach(c=>c.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.key!==" "||S.phase!=="order"||c.classList.contains("lock")) return; e.preventDefault();
+      s.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target===s){ e.preventDefault(); if(S.phase==="order"&&S.sel){ const c=S.sel; if(LOCK2&&LOCK2.isConnected&&(s!==LOCK2||c!==LOCK)) return; putIn(c,s); announce(`${c.getAttribute("aria-label")} is in place ${i+1}.`); } } }); });
+    document.querySelectorAll(".fl2 .fin").forEach(c=>c.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.key!==" "||S.phase!=="order"||c.classList.contains("lock")||(LOCK2&&LOCK2.isConnected&&c!==LOCK)) return; e.preventDefault();
       if(c.parentNode.classList.contains("slot")){ putIn(c,null); announce("Card sent back."); return; }
       document.querySelectorAll(".fl2 .fin.sel").forEach(x=>x.classList.remove("sel")); c.classList.add("sel"); S.sel=c; Sound.pick(); announce(`${c.getAttribute("aria-label")} picked. Now choose a place.`); }));
     return r; }; }
@@ -4983,8 +5009,225 @@ setInterval(sweep,400); sweep();
 })();
 </script>
 
-<link rel="stylesheet" href="assets/ui/design.css?v=ds10">
-<script src="assets/ui/design.js?v=ds10"></script>
-<script src="assets/ui/focus.js?v=ds10"></script>
+<!-- ===================================================================================================
+     REVIEW 4 (Level 2): Sets A and B start from a whole pizza and the child takes away the slices that were eaten;
+     the Final's slice pictures; no "yay" cheer after a right answer
+     =================================================================================================== -->
+<style id="r4css">
+/* the slice tiles are not used any more: slices are tapped on the pizza itself (the space is kept so the layout does not move) */
+.view.match:not(.cardsv) .side .stack{visibility:hidden!important;pointer-events:none!important}
+/* a slice that was taken away: an empty tin where it was (flat grey-brown, dashed cheese-yellow edge) */
+.plate .sl.tin{cursor:pointer}
+.plate .sl.tin.out{animation:r4out .35s ease-out both}
+@keyframes r4out{from{opacity:0}to{opacity:1}}
+.plate .sl:not(.tin):hover{filter:brightness(1.07)}
+.plate .pie.hint{animation:ready 1.1s ease-in-out infinite}
+/* the Final, after a second wrong try: each card shows the slice its finalist ate, all at the same scale */
+.fl2 .fin .fpc{position:absolute;right:3%;bottom:5%;width:58%;pointer-events:none;z-index:2;animation:r4fpc .5s cubic-bezier(.3,1.5,.5,1) both;transform-origin:50% 100%}
+.fl2 .fin .fpc svg{display:block;width:100%;height:auto;overflow:hidden;filter:drop-shadow(0 2px 2px rgba(60,30,8,.3))}
+.fl2.pcs .fin .mini{align-self:flex-start;margin-left:5%}
+.fl2 .board5.champ1 .fpc{display:none}
+@keyframes r4fpc{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+</style>
+<script>
+(()=>{ "use strict";
+/* no "yay": the cheer clip (confetti, a win, the story's cheering) is not played on this level; the fanfare, chimes and applause stay */
+if(window.KSFX&&!KSFX._r4){ const p0=KSFX.play; KSFX.play=function(n,o){ if(n==="cheer") return {stop(){}}; return p0.call(this,n,o); }; KSFX._r4=1; }
+
+/* the pizza on the plate: all d slices; the ones taken away (S.gone, in the order they were taken) are drawn as empty tins, numbered */
+function tinPlate(d,gone,out){ const step=2*Math.PI/d, start=-Math.PI/2, fs=Math.max(30,Math.min(64,PC.r*1.9/d+18)), rr=PC.r*(d>8?.7:.62);
+  let s=`<circle cx="${PC.x}" cy="${PC.y}" r="${PC.r}" fill="rgba(255,240,215,.06)" stroke="none"/>`, t="";
+  for(let i=0;i<d;i++){ const a0=start+i*step, a1=a0+step, k=gone.indexOf(i);
+    if(k<0){ s+=`<g class="sl" data-i="${i}">${wedge(PC.x,PC.y,PC.r,a0,a1)}</g>`; continue; }
+    const am=a0+step/2, tx=PC.x+rr*Math.cos(am), ty=PC.y+rr*Math.sin(am);
+    t+=`<g class="sl tin${i===out?" out":""}" data-i="${i}"><path d="${sector(PC.x,PC.y,PC.r,a0,a1)}" fill="#8E7F6E" fill-opacity=".7" stroke="#FFD86B" stroke-width="7" stroke-dasharray="18 12" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="Baloo 2, sans-serif" font-weight="800" font-size="${fs.toFixed(0)}"
+        fill="#FFFFFF" stroke="#5A4632" stroke-width="${(fs/7).toFixed(1)}" paint-order="stroke" class="slno" pointer-events="none">${k+1}</text></g>`; }
+  return `<svg viewBox="0 0 600 630" aria-hidden="true">${s}${t}</svg>`; }
+/* S.cnt[sd] is still the number the check compares (now: slices taken away = the numerator eaten); S.gone[sd] says which ones */
+window.drawPie=function(st,sd,popLast){ const pie=$("pie-"+sd); if(!pie||!st||!st[sd]) return; const d=st[sd].d, n=S.cnt[sd]||0;
+  if(!S.gone) S.gone={a:[],b:[]}; const g=S.gone[sd]||(S.gone[sd]=[]);
+  while(g.length>n) g.pop(); for(let i=0;g.length<n&&i<d;i++) if(!g.includes(i)) g.push(i);
+  pie.innerHTML=tinPlate(d,g,popLast?g[g.length-1]:-1); };
+/* tap a slice: it is taken away; tap an empty tin: the slice goes back (through addSlice / removeSlice, so the counter, CHECK and the voice work as before) */
+function tapSlice(st,sd,i){ if(S.phase!=="build"||(S.locked&&S.locked[sd])) return; const g=S.gone[sd], k=g.indexOf(i), n0=S.cnt[sd];
+  if(k<0){ g.push(i); const p=Sound.plop; Sound.plop=Sound.pop; try{ addSlice(st,sd); } finally{ Sound.plop=p; } if(S.cnt[sd]===n0) g.splice(g.indexOf(i),1); }
+  else { g.splice(k,1); const p=Sound.pop; Sound.pop=Sound.plop; try{ removeSlice(st,sd); } finally{ Sound.pop=p; } if(S.cnt[sd]===n0) g.splice(k,0,i);
+    const el=$("pie-"+sd)&&$("pie-"+sd).querySelector(`.sl[data-i="${i}"]`); if(el) el.classList.add("pop"); } }
+{ const sm0=window.showMatch; window.showMatch=function(st,...a){ S.gone={a:[],b:[]}; const r=sm0.call(this,st,...a);
+    ["a","b"].forEach(sd=>{ const side=$("side-"+sd), plate=side&&side.querySelector(".plate"), pie=$("pie-"+sd); if(!plate||!pie) return;
+      drawPie(st,sd,false);
+      const sk=$("stack-"+sd); if(sk){ sk.tabIndex=-1; sk.setAttribute("aria-hidden","true"); }
+      plate.addEventListener("click",e=>{ if(S.phase!=="build") return; e.stopPropagation(); const s=e.target.closest&&e.target.closest(".sl"); if(s) tapSlice(st,sd,+s.dataset.i); },true);
+      pie.addEventListener("keydown",e=>{ if(S.phase!=="build") return; const g=S.gone[sd];
+        if(e.key==="Enter"||e.key===" "){ e.preventDefault(); for(let i=0;i<st[sd].d;i++) if(!g.includes(i)){ tapSlice(st,sd,i); break; } }
+        else if(e.key==="Backspace"||e.key==="Delete"){ e.preventDefault(); if(g.length) tapSlice(st,sd,g[g.length-1]); } }); });
+    return r; }; }
+})();
+</script>
+
+<link rel="stylesheet" href="assets/ui/design.css?v=ds28">
+<script src="assets/ui/design.js?v=ds28"></script>
+<script src="assets/ui/focus.js?v=ds28"></script>
+
+<!-- ===================================================================================================
+     REVIEW 8 + 9 (Level 2): the lesson's "1/4 > 1/8" and "5/8 > 3/8" screens redesigned (nothing overlaps, the words in dark ink);
+     review 9: smaller match fraction cards; every "who ate more?" side is one selectable card with a radio name pill; the fun spotlight on the lesson's tap step
+     =================================================================================================== -->
+<style id="r8css">
+/* ---- the comparison row in the lesson: [pizza + card]  [ > badge, "is more than" ]  [pizza + card] ---- */
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:clamp(16px,calc(3.4*var(--vw)),64px);
+  width:100%;max-width:100%;margin:0;padding:0;zoom:1;position:relative}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp .r8fr{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,calc(2*var(--vh)),20px);min-width:0}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp .r8fr>.l2pz{width:clamp(150px,calc(36*var(--vh)),280px)!important;height:auto!important;margin:0!important;display:block}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp .l2f{font-size:clamp(26px,calc(4.8*var(--vh)),40px)!important;margin:0!important}
+/* the two characters' sides (5/8 and 3/8): picture, pizza, card in one column */
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side{display:flex!important;flex-direction:column!important;align-items:center!important;gap:clamp(8px,calc(1.4*var(--vh)),14px)!important;
+  width:auto!important;min-width:0!important;margin:0!important;padding:0!important;position:relative;border:0!important;background:none!important;box-shadow:none!important;animation:none!important}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side>.l2who{position:static!important;inset:auto!important;translate:none!important;transform:none!important;margin:0!important;display:flex;justify-content:center}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side .l2ava{width:clamp(70px,calc(13*var(--vh)),112px)!important;height:clamp(70px,calc(13*var(--vh)),112px)!important}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side>.l2pz{width:clamp(140px,calc(32*var(--vh)),250px)!important;height:auto!important;margin:0!important;display:block}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side>.l2cap{min-height:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+/* the middle: a big gold ">" badge with "is more than" under it, both in dark ink (it was cream on cream) */
+html:root body:not(#r8x):not(#r8y) #t2learn .r8gt{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,calc(1.4*var(--vh)),14px);flex:0 0 auto;
+  animation:r8pop .6s cubic-bezier(.3,1.6,.5,1) .3s both}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8gt.late{opacity:0;animation:none}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8gt.late.on{opacity:1;animation:r8pop .6s cubic-bezier(.3,1.6,.5,1) both}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8gt>b{display:grid;place-items:center;width:clamp(66px,calc(13*var(--vh)),104px);aspect-ratio:1;border-radius:50%;
+  font:800 clamp(46px,calc(9.6*var(--vh)),78px)/1 var(--display);color:#3E2210;padding-bottom:.1em;box-sizing:border-box;
+  background:radial-gradient(circle at 38% 30%,#FFF1BE 0,#FFC94A 46%,#F2A62C 78%,#D98A00 100%);
+  box-shadow:0 0 0 4px #6B3A16,0 0 0 8px #FFF6E2,0 0 0 11px #6B3A16,0 9px 0 4px rgba(107,58,22,.55),0 14px 22px rgba(60,30,10,.28)}
+html:root body:not(#r8x):not(#r8y) #t2learn .r8gt>span{display:block;margin-top:clamp(6px,calc(1.2*var(--vh)),12px);font:800 clamp(18px,calc(3.4*var(--vh)),28px)/1.1 var(--display);color:#3E2210;
+  background:#FFF6E2;border:3px solid #6B3A16;border-radius:999px;padding:.22em .8em .3em;white-space:nowrap;box-shadow:0 4px 0 rgba(107,58,22,.45);text-align:center;letter-spacing:.01em}
+@keyframes r8pop{0%{opacity:0;scale:.3}70%{opacity:1;scale:1.12}100%{opacity:1;scale:1}}
+/* phones held upright: the same row, smaller; "is more than" may wrap into two lines */
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8cmp{gap:10px}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8cmp .r8fr>.l2pz{width:122px!important}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side>.l2pz{width:118px!important}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8cmp>.l2side .l2ava{width:62px!important;height:62px!important}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8cmp .l2f{font-size:26px!important}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8gt>b{width:60px;font-size:44px;box-shadow:0 0 0 3px #6B3A16,0 0 0 6px #FFF6E2,0 0 0 8px #6B3A16,0 6px 0 3px rgba(107,58,22,.55)}
+html.portrait:root body:not(#r8x):not(#r8y) #t2learn .r8gt>span{font-size:17px;white-space:normal;max-width:86px;line-height:1.05;padding:.25em .5em .3em;border-radius:16px}
+
+/* ===== REVIEW 9: the fraction cards on the match screens are smaller (about 62% of before), in balance with the picture and plate ===== */
+html:root body:not(#r9a):not(#r9b) .view.match .side .eat>span.ate{padding:5px 14px 6px!important;border-radius:14px!important;min-width:0!important}
+html:root body:not(#r9a):not(#r9b) .view.match .side .eat .ate .fr{font-size:30px!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.match .side .eat>span.ate{padding:3px 10px 4px!important;border-radius:12px!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.match .side .eat .ate .fr{font-size:20px!important}
+
+/* ===== REVIEW 9: "who ate more?" — each side is one selectable card (picture + fraction + plate), with a radio name pill ===== */
+.r9on{cursor:pointer;isolation:isolate;transition:translate .12s ease}
+.r9on:active{translate:0 4px}
+html:root body:not(#r9a):not(#r9b) .r9on:focus-visible{outline:none!important;box-shadow:none!important}   /* keyboard focus: the ring goes round the card, not the side's tall box */
+html:root body:not(#r9a):not(#r9b) .r9on:focus-visible>.r9card{outline:4px solid #1A3FAA!important;outline-offset:4px!important}
+html:root body:not(#r9a):not(#r9b) .r9card{position:absolute!important;display:block!important;left:var(--r9l,0)!important;top:var(--r9t,0)!important;width:var(--r9w,0)!important;height:var(--r9h,0)!important;
+  right:auto!important;bottom:auto!important;margin:0!important;padding:0!important;translate:none!important;transform:none!important;z-index:-1!important;box-sizing:border-box!important;
+  border-radius:28px;background:linear-gradient(180deg,rgba(255,252,242,.97) 0%,rgba(255,241,211,.97) 100%);border:3px solid #D9A441;
+  box-shadow:0 6px 0 #B9741A,0 12px 20px rgba(60,30,10,.28);animation:r9in .4s cubic-bezier(.3,1.5,.5,1) both,r9breathe 1.8s ease-in-out .4s infinite;
+  transition:opacity .35s ease .45s}
+.r9on:nth-child(n+2)>.r9card{animation-delay:0s,1.3s}
+.r9on:hover>.r9card{box-shadow:0 9px 0 #B9741A,0 0 0 6px rgba(255,205,70,.45),0 16px 24px rgba(60,30,10,.3)}
+.r9on:active>.r9card{box-shadow:0 2px 0 #B9741A,0 0 0 6px rgba(255,205,70,.45),0 6px 10px rgba(60,30,10,.25)}
+html:root body:not(#r9a):not(#r9b) .r9card.r9out{opacity:0!important;pointer-events:none!important}
+html:root body:not(#r9a):not(#r9b) .r9card.r9out.r9fast{transition:opacity .15s ease 0s}
+.r9done>.r9card,.r9card.r9ok,.r9card.r9out{animation:none}
+@keyframes r9in{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
+@keyframes r9breathe{0%,100%{box-shadow:0 6px 0 #B9741A,0 0 0 0 rgba(255,205,70,0),0 12px 20px rgba(60,30,10,.28)}
+  50%{box-shadow:0 6px 0 #B9741A,0 0 0 7px rgba(255,205,70,.5),0 0 26px 8px rgba(255,200,60,.55),0 12px 20px rgba(60,30,10,.28)}}
+/* the radio pill: "◯ Tez" — the circle fills green with a tick (right) or red with a cross and a shake (wrong) */
+.r9pill{position:absolute;left:50%;bottom:12px;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:5px 18px 6px 7px;border-radius:999px;white-space:nowrap;
+  background:#FFFFFF;border:3px solid #6B3A16;box-shadow:0 4px 0 rgba(107,58,22,.45);font:800 22px/1 var(--display);color:#3E2210;pointer-events:auto}
+.r9dot{position:relative;flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:3px solid #6B3A16;background:#FFFFFF;box-sizing:border-box;display:grid;place-items:center;
+  font-style:normal;font:900 17px/1 system-ui,sans-serif;color:#FFFFFF;transition:background .2s ease,border-color .2s ease}
+.r9nm{padding-bottom:.06em}
+.r9ok .r9pill{border-color:#2F7A1E;background:#F0FFE6;box-shadow:0 4px 0 #3E8A28;animation:r9yes .5s cubic-bezier(.3,1.6,.5,1) both}
+.r9ok .r9dot{background:#3EA52A;border-color:#2F7A1E}
+.r9ok .r9dot::after{content:"✓"}
+.r9card.r9ok{border-color:#56B33A;box-shadow:0 6px 0 #3E8A28,0 0 0 7px rgba(120,205,80,.45),0 12px 20px rgba(60,30,10,.25)}
+.r9no .r9pill{border-color:#A3301A;background:#FFEDE7;box-shadow:0 4px 0 #C8402E;animation:r9shake .5s ease both}
+.r9no .r9dot{background:#D9452E;border-color:#A3301A}
+.r9no .r9dot::after{content:"✕";font-size:14px}
+.r9card.r9no{border-color:#D9452E}
+.r9done:not(:has(.r9ok,.r9no))>.r9card{opacity:.55}
+@keyframes r9yes{0%{scale:1}50%{scale:1.15}100%{scale:1.05}}
+@keyframes r9shake{0%,100%{translate:-50% 0}20%{translate:calc(-50% - 9px) 0}40%{translate:calc(-50% + 8px) 0}60%{translate:calc(-50% - 6px) 0}80%{translate:calc(-50% + 4px) 0}}
+@media (prefers-reduced-motion: reduce){.r9card,.r9pill{animation:none!important}}
+html.portrait .r9pill{font-size:18px;padding:4px 12px 5px 5px;gap:6px;bottom:8px}
+html.portrait .r9dot{width:22px;height:22px;font-size:14px}
+/* while choosing: VS stays in the centre (no question panel there: the banner asks); no older spotlight pools on top of the cards */
+body.r9choose .view.match .mid .ask{display:none!important}
+body.r9choose .view.match:not(.cardsv) .mid .vs{display:grid!important}
+body.r9choose .spotlay{display:none!important}
+html.portrait body.r9choose .view.match:not(.cardsv) .mid .vs{display:none!important}   /* upright phone: the two cards stand side by side, no room for VS between */
+html.portrait:root body:not(#r9a):not(#r9b).r9choose .view.match:not(.cardsv) .side{padding-top:26px!important}
+/* Set C on an upright phone: bigger pictures, the two sides apart; after a wrong pick the hint pizza sits under its card's picture and fraction */
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv{column-gap:26px!important;gap:26px!important;align-items:flex-start!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv .side .who .ava{width:116px!important;height:116px!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv .side.withpz{display:flex!important;flex-direction:column!important;align-items:center!important;gap:10px!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv .side.withpz>.who{order:1}
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv .side.withpz>.cpz{order:2;width:146px!important;margin:0!important;position:relative!important;inset:auto!important;translate:none!important}
+html.portrait:root body:not(#r9a):not(#r9b) .view.cardsv .side.withpz>.r9card{order:3}
+/* the lesson's two sides: the older gold "tap me" box gives way to the card */
+html:root body:not(#r9a):not(#r9b) #t2learn .l2row>.l2side.pick.r9on{border-color:transparent!important;background:none!important;box-shadow:none!important;animation:none!important}
+html:root body:not(#r9a):not(#r9b) #t2learn.r9choose:not(.tight) .l2row .l2pz{width:clamp(130px,calc(22*var(--vh)),200px)!important}
+html:root body:not(#r9a):not(#r9b) #t2learn.r9choose .l2row>.l2side{margin-top:calc(4*var(--vh))}
+html.portrait:root body:not(#r9a):not(#r9b) #t2learn.r9choose:not(.tight) .l2row .l2pz{width:calc(33*var(--vw))!important}
+html.portrait:root body:not(#r9a):not(#r9b) #t2learn.r9choose .l2row>.l2side{margin-top:0}
+</style>
+<script>
+/* REVIEW 9: every "who ate more?" choice (Sets A and B, Set C, and the lesson's Monty-and-ant step) shows each side as ONE card:
+   a cream panel round the picture, fraction and plate, a breathing gold glow, and a radio pill with the name at its foot.
+   The card sits inside the side, so a tap anywhere on it is a tap on the side: the same handler as before (scoring, hints, voice, hand). */
+(()=>{ "use strict";
+const PILL=46, vis=e=>{ const r=e.getBoundingClientRect(); return r.width>0&&r.height>0?r:null; };
+const portrait=()=>document.documentElement.classList.contains("portrait");
+function members(side){
+  if(side.closest("#t2learn")) return side.querySelectorAll(".l2who .l2ava,.l2pz,.l2sl,.l2cap .l2f");
+  if(side.closest(".cardsv")) return side.querySelectorAll(".who .ava,.eat>span.ate,.cpz");   // after a wrong pick the hint pizza joins its card
+  return side.querySelectorAll(".who .ava,.eat>span.ate,.plate"); }
+function cardOf(side){ let c=side.querySelector(":scope>.r9card");
+  if(!c){ c=document.createElement("div"); c.className="r9card"; c.setAttribute("aria-hidden","true"); c.innerHTML=`<span class="r9pill"><i class="r9dot"></i><b class="r9nm"></b></span>`; side.appendChild(c); }
+  const b=c.querySelector(".r9nm"), nm=side.dataset.r9name||""; if(b.textContent!==nm) b.textContent=nm; return c; }
+function box(side,c){   // the card's box (screen units): round the side's picture, fraction and plate, with room for the pill at its foot
+  const ms=[...members(side)].map(vis).filter(Boolean); if(!ms.length) return null;
+  const P=portrait(), pad=P?8:14;
+  let l=Math.min(...ms.map(r=>r.left))-pad, t=Math.min(...ms.map(r=>r.top))-pad, R=Math.max(...ms.map(r=>r.right))+pad, B=Math.max(...ms.map(r=>r.bottom))+(P?6:10)+(P?40:PILL)+(P?8:12)+(side.closest("#t2learn")?34:0);   // the lesson: room for the spotlight's tag between the fraction card and the pill
+  const pw=(c.querySelector(".r9pill").offsetWidth||120)+24; if(R-l<pw){ const cx=(l+R)/2; l=cx-pw/2; R=cx+pw/2; }
+  const bn=document.querySelector("#app>.card"), q=bn&&!side.closest("#t2learn")&&vis(bn); if(q&&q.right>l&&q.left<R&&t<q.bottom+6) t=q.bottom+6;   // never under the instruction banner (the picture may peek over the card's top edge)
+  return [l,t,R,B]; }
+function place(side,c,b){ if(!b) return; const sr=side.getBoundingClientRect(), v=[b[0]-sr.left,b[1]-sr.top,b[2]-b[0],b[3]-b[1]], o=c._v;
+  if(o&&v.every((x,i)=>Math.abs(x-o[i])<10)) return;   // a pulsing plate does not make the card wobble
+  c._v=v; ["--r9l","--r9t","--r9w","--r9h"].forEach((k,i)=>c.style.setProperty(k,v[i].toFixed(1)+"px")); }
+function on(side){ side.classList.add("r9on"); side.classList.remove("r9done"); if(side.dataset.r9label) side.setAttribute("aria-label",side.dataset.r9label);
+  if(side.tabIndex<0) side.tabIndex=0; if(!side.getAttribute("role")) side.setAttribute("role","button");
+  const c=cardOf(side); c.classList.remove("r9out"); c._v=null; }
+function off(side){ side.classList.remove("r9on"); const c=side.querySelector(":scope>.r9card"); if(!c||c._gone) return; c._gone=1; c.classList.add("r9out");
+  if(side.closest(".view.match:not(.cardsv)")) c.classList.add("r9fast");   /* Sets A and B: the winner's picture flies to the centre, so its card goes at once */
+  setTimeout(()=>{ if(!side.classList.contains("r9on")) c.remove(); },900); }
+(function tick(){ requestAnimationFrame(tick);
+  const st=typeof STEPS!=="undefined"&&STEPS[S.i], inGame=$("tut").hidden&&$("story").hidden&&$("start").hidden&&$("end").hidden;
+  const game=!!(inGame&&S.phase==="winner"&&st&&st.a&&st.b&&document.querySelectorAll("#view .side.pick").length===2);
+  const sides=[];
+  if(game) ["a","b"].forEach(sd=>{ const s=$("side-"+sd), o=st[sd]; if(!s) return; s.dataset.r9name=NAMES[o.k]; s.dataset.r9label=`${NAMES[o.k]} ate ${o.n}/${o.d}`; sides.push(s); });
+  document.querySelectorAll("#t2learn .l2row>.l2side.pick").forEach(s=>sides.push(s));
+  document.querySelectorAll(".r9on").forEach(s=>{ if(!sides.includes(s)) off(s); });
+  sides.forEach(s=>{ if(!s.classList.contains("r9on")||!s.querySelector(":scope>.r9card")||s.querySelector(":scope>.r9card")._gone){ const c=s.querySelector(":scope>.r9card"); if(c&&c._gone) c.remove(); on(s); } });
+  // both cards of a pair share one top and one bottom edge, so the two pills sit level
+  const bx=sides.map(s=>box(s,cardOf(s)));
+  for(let k=0;k+1<sides.length;k+=2){ const p=bx[k], q=bx[k+1]; if(!p||!q) continue; const t=Math.min(p[1],q[1]), B=Math.max(p[3],q[3]); p[1]=q[1]=t; p[3]=q[3]=B; }
+  sides.forEach((s,k)=>place(s,cardOf(s),bx[k]));
+  document.body.classList.toggle("r9choose",game); })();
+/* the pill answers the pick at once: green tick (right) or red cross and a shake (wrong); the side's own handler does the rest */
+["pickWinner","pickCard"].forEach(n=>{ const f=window[n]; if(typeof f!=="function") return;
+  window[n]=function(st,sd,...a){ if(S.phase==="winner"&&st&&st.win){ const s=$("side-"+sd), c=s&&s.querySelector(":scope>.r9card");
+      if(c){ const right=sd===st.win; c.classList.remove("r9no","r9ok"); void c.offsetWidth; c.classList.add(right?"r9ok":"r9no"); if(!right) setTimeout(()=>c.classList.remove("r9no"),900); } }
+    return f.call(this,st,sd,...a); }; });
+/* "Let me show you!": the hand points at the right card's name pill */
+{ const sw0=window.showWinner; if(typeof sw0==="function") window.showWinner=function(st,...a){ const r=sw0.call(this,st,...a), g=S.gen;
+    setTimeout(()=>{ if(!live(g)||S.phase!=="winner") return; const p=()=>{ const s=$("side-"+st.win); return s&&s.querySelector(":scope>.r9card .r9pill"); };
+      if(p()) guide(()=>live(g)&&S.phase==="winner"?p():null); },60);
+    return r; }; }
+})();
+</script>
 </body>
 </html>

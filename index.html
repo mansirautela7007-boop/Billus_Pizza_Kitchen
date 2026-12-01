@@ -21,7 +21,7 @@ body{margin:0;font:14px system-ui,-apple-system,sans-serif}
 img{max-width:100%}
 [hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="assets/ui/tokens.css?v=ds10">
+<link rel="stylesheet" href="assets/ui/tokens.css?v=ds28">
 </head>
 <body>
 <script>
@@ -1795,6 +1795,24 @@ const capF = t => t.charAt(0).toUpperCase()+t.slice(1);
 /* review 2: the customers do not speak; Noori reads each order out ("Tez wants 2/7 of a pizza.") */
 const custLine = o => `${capF(custWho(o))} ${o.duo?"want":"wants"} ${o.n}/${o.d} of a pizza.`;
 const servedLine = o => `Well done! ${capF(custWho(o))} got ${o.n}/${o.d} of a pizza.`;
+/* review 6 (Level 1.2): the order and the mould step in one line, which stays on screen while the child picks */
+const moulLine = o => `${custLine(o)} Pick the correct mould to cut the pizza into the right number of parts.`;
+/* review 6: a hand that shows the step without giving the answer: it moves from one choice to the next (every 1.1 s),
+   nothing is locked, it hides while the game is busy, and it goes once until() is true */
+/* review 8: the fun spotlight (focus.js) on each NEW thing to do in a tutorial question, one step after the other */
+function funSteps(steps,alive){ const F=window.DSSpot&&DSSpot.fun; if(!F) return; let i=-1;
+  const next=()=>{ i++; while(i<steps.length&&steps[i].done()) i++; if(i>=steps.length||!alive()) return; const st=steps[i];
+    F.show(st.els(),{tag:st.tag,ms:st.ms||9000,until:()=>!alive()||st.done()});
+    const w=setInterval(()=>{ if(!alive()){ clearInterval(w); return; } if(st.done()){ clearInterval(w); setTimeout(next,300); } },150); };
+  next(); }
+function stepHand(list,until){ const id=++GUIDE; let k=0, last=performance.now();
+  (function tick(){ if(id!==GUIDE) return; let done=true; try{ done=until(); }catch(e){} if(done){ unpoint(); return; }
+    let els=[]; try{ els=(list()||[]).filter(e=>e&&e.isConnected&&e.getClientRects().length); }catch(e){}
+    if(S.busy||!els.length||document.getElementById("mhand")||(window.PAUSE&&PAUSE.on)){ const h=document.getElementById("phand"); if(h) h.remove(); LOCK=null; setTimeout(tick,200); return; }
+    if(performance.now()-last>1100){ last=performance.now(); k++; }
+    const el=els[k%els.length], h=document.getElementById("phand"); LOCK=null;
+    if(!h) pointAt(el); else handTo(h,el,false);
+    setTimeout(tick,150); })(); }
 function guideMood(cls){ const g=$("guide"); g.classList.remove("cheer","hmm"); void g.offsetWidth; g.classList.add(cls); }
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
@@ -1849,12 +1867,13 @@ async function split(gen){
   $("cuts").style.opacity=0;
   await wait(760);
 }
-async function countParts(gen){
+async function countParts(gen,hold){   // hold: the numbers stay up until it settles (review 6: while the wrong-mould hint is said)
   const over=$("over"), n=G.parts.length;
   over.innerHTML=G.parts.map((p,i)=>`<g class="badge" transform="translate(${(p.cx+S.off[i].x).toFixed(1)} ${(p.cy+S.off[i].y).toFixed(1)})">
       <g class="bi" style="animation-delay:${i*170}ms"><circle r="${G.parts.length>9?28:33}"/><text y="12">${i+1}</text></g></g>`).join("");
   for(let i=0;i<n;i++) setTimeout(()=>{ if(live(gen)) Sound.tick(i); }, i*170);
   await wait(n*170+900); if(!live(gen)) return;
+  if(hold){ await hold; if(!live(gen)) return; }
   over.querySelectorAll(".badge").forEach(b=>b.classList.add("out"));
   await wait(380); if(live(gen)) over.innerHTML="";
 }
@@ -2083,18 +2102,21 @@ function cutIcon(o){
 }
 const RAYS = `<svg viewBox="0 0 680 330" aria-hidden="true"><g stroke="#FBB72C" stroke-width="22" stroke-linecap="round">
   <path d="M70 70l42 34M46 165h56M70 260l42-34M610 70l-42 34M634 165h-56M610 260l-42-34"/></g></svg>`;
+const ORDER_NO=["giraffe","monty","squirrel","jhumru","tez","parrot","frog","gorilla","mouse","sloth","hippo"];   // the lesson's order rail, in order
 function showCustomer(){
   const o=cur(), keys=[o.cust].concat(o.duo?[o.duo]:[]);
   const frac=`${o.n}/${o.d}`, name=custName(o);
+  // review 7: the receipt is the order ticket from the lesson's order rail, with the same number (#1 giraffe … #11 hippo)
+  const tno=(ORDER_NO.indexOf(o.cust)+1)||S.i+1;
   $("cust").innerHTML=`
-    <article class="rcpt ocard enter" id="slip" aria-label="Order receipt ${S.i+1}: ${name} wants ${o.n} out of ${o.d} of a pizza">
-      <div class="oc-top">ORDER</div>
+    <article class="rcpt ocard otkt enter" id="slip" aria-label="Order ${tno}: ${name} wants ${o.n} out of ${o.d} of a pizza"><i class="oclip"></i><div class="otk">
+      <div class="oc-top">ORDER <b>#${tno}</b></div>
       <div class="oc-body">
-        <div class="oc-ava who ${o.duo?'duo':''} enter" id="who">${keys.map(k=>`<img src="${A}${k}.webp" alt="${NAMES[k]}">`).join("")}</div>
+        <div class="oc-ava who ${o.duo?'duo':''} enter" id="who">${keys.map(k=>`<img src="${A}face/${k}.webp" alt="${NAMES[k]}" onerror="this.onerror=null;this.src='${A}${k}.webp'">`).join("")}</div>
         <div class="oc-name">${name}</div>
         <div class="oc-fr"><span class="rc-frac ${frac.length>3?'wide':''}" aria-label="${o.n} out of ${o.d}"><b>${o.n}</b><i></i><b>${o.d}</b></span></div>
         <div class="oc-of">of a pizza</div>
-      </div>
+      </div></div>
     </article>`;
 }
 /* blink the numerator ("n") or the denominator ("d") on the order receipt, a number of times */
@@ -2148,7 +2170,7 @@ function startLevel(lv,tutorial){ S.lv=lv; S.i=0; S.stars=0; S.done=[]; S.hinted
 function jumpTo(lv,i){ if(lv!==S.lv){ S.lv=lv; S.stars=0; S.done=[]; } S.i=i; S.tut=null; $("start").hidden=true; $("end").hidden=true; loadOrder(); }
 
 async function loadOrder(){
-  const o=cur(), gen=++S.gen; stopGuide(); MLOCK=null; document.body.classList.remove("platescene");
+  const o=cur(), gen=++S.gen; stopGuide(); MLOCK=null; document.body.classList.remove("platescene"); hostSceneOff();
   clearPlateScene();
   document.querySelectorAll(".flyer").forEach(f=>f.remove());
   hideHint(); S.tries=0; S.covered=new Map(); S.topping=null; S.busy=true; S.skip=false;
@@ -2156,14 +2178,14 @@ async function loadOrder(){
   $("boardwrap").classList.add("onpaddle");   // every pizza sits on the dark wooden paddle (Level 1.1 and 1.2)
   $("boardwrap").dataset.shape=o.shape;   // Level 1.1: the pizza sits on a wooden pizza board
   renderTop(); showCustomer(); boardFx("in");
+  if(window.KSFX){ KSFX.play("bell",{vol:.4}); setTimeout(()=>KSFX.play("swish",{vol:.25}),120); }   // review 10: a new order arrives with the order bell and a paper swish
   if(o.guided){ await guidedOrder(o,gen); return; }
   if(!LEVELS[S.lv].cut){
     // the pizza arrives already cut (no cutter animation in Level 1.1)
     S.k=o.d; S.phase="cutting"; G=geom(o.shape,S.k); renderParts(true); $("cuts").style.opacity=0; showKatoris();   // each part draws its own cut edge, so the loose cut lines are hidden (they stayed behind after serving)
+    // review 10: the toppings can be used as soon as the order is said (no waiting, no 1-2-3 numbers on the cut slices)
     say(custLine(o)); setDone("done",false); setCount();
-    await wait(1500); if(!live(gen)) return;
-    setDock(true); await wait(750); if(!live(gen)) return;
-    await countParts(gen); if(!live(gen)) return;
+    setDock(true);
     beginTopping();
   } else {
     S.k=1; S.phase="mould"; G=geom(o.shape,1); renderWhole(true); showMoulds();
@@ -2175,17 +2197,14 @@ async function loadOrder(){
       { const tr=$("tray"); tr.classList.add("trayPulse"); if(window.KSFX) KSFX.play("sparkle",{vol:.3});
         await sayW("Choose the correct pizza mould. It will cut the pizza into equal parts, as many as required.","","noori",gen); tr.classList.remove("trayPulse"); } if(!live(gen)) return;
       { const w=sayW(`The parrot has ordered ${o.n}/${o.d} of a pizza. Let's make it.`,"","noori",gen); setTimeout(()=>{ if(live(gen)) blinkNum("d",4); },1500); await w; } if(!live(gen)) return;
-      // review 4: the child gets to tap a mould first; the hint and the hand come only if no mould has been tapped after a few seconds
+      // review 6: the child chooses freely. The hand only shows the step (it moves from cutter to cutter), any mould can be tapped,
+      // and a wrong one gets the same feedback as in Level 1.2
       S.busy=false; armIdle();
-      { const key=S.lv+":"+S.i, mw0=S.mwKey===key?S.mw:0;
-        const tried=()=>S.phase!=="mould"||S.busy||S.lv+":"+S.i!==key||(S.mwKey===key?S.mw:0)!==mw0;
-        const t0=performance.now(); await new Promise(r=>(function w(){ if(!live(gen)||tried()||performance.now()-t0>6000&&!PAUSE.on) r(); else setTimeout(w,150); })());
-        if(!live(gen)||tried()) return;
-        blinkNum("d",3); const rm=document.querySelector(`.mould[data-m="${o.d}"]`); if(rm){ rm.classList.remove("pulseok"); void rm.offsetWidth; rm.classList.add("pulseok"); setTimeout(()=>rm.classList.remove("pulseok"),3200); }
-        say(`The bottom number is ${o.d}. Which mould will you choose?`);
-        guide(()=>S.phase==="mould"&&!S.busy&&S.lv+":"+S.i===key?document.querySelector(`.mould[data-m="${o.d}"]`):null); }   // the hand shows the right mould (only it can be tapped)
+      { const key=S.lv+":"+S.i;
+        stepHand(()=>[...document.querySelectorAll("#slots .mould")],()=>S.phase!=="mould"||S.lv+":"+S.i!==key||!live(gen));
+        funSteps([{els:()=>[$("tray")],tag:"Pick a mould!",done:()=>S.phase!=="mould"}],()=>live(gen)&&S.lv+":"+S.i===key); }
       return; }
-    say(custLine(o));
+    say(moulLine(o));   // review 6: the whole order and the step, said together, and it stays on screen
     await wait(1500); if(!live(gen)) return;
     setDock(true); await wait(750); if(!live(gen)) return;
     S.busy=false; armIdle();
@@ -2209,25 +2228,35 @@ async function guidedOrder(o,gen){
   blinkNum("n",6); await sayW(`The numerator is ${o.n}. The giraffe wants ${o.n} parts.`,"","billu",gen); if(!live(gen)) return;
   S.phase="top"; S.busy=false; setCount();
   say("You can pick any topping you like!"); showSlices(o.n,true);
+  { const key=S.lv+":"+S.i, alive=()=>live(gen)&&S.phase==="top"&&S.lv+":"+S.i===key;
+    funSteps([{els:()=>[$("slots")],tag:"Pick a topping!",done:()=>!!S.topping},
+      {els:()=>[PZ],tag:`Tap ${o.n} ${pieceName(o).toLowerCase()}!`,done:()=>S.covered.size>=o.n},
+      {els:()=>[$("done")],tag:"Tap CHECK!",done:()=>S.phase!=="top"}],alive); }
 }
+/* review 7: the topping instructions are said on a level's first two orders only, once each; after that the order is enough */
+const tellTop=()=>S.i<2;
+const topLine=o=>LEVELS[S.lv]&&LEVELS[S.lv].cut&&o.top&&tellTop()?o.top:custLine(o);
 function beginTopping(){
   const o=cur(), gen=S.gen; S.phase="top"; S.busy=false; setDone("done",false); setCount();
   if(o.tut){ S.busy=true;
     sayW("Now choose any topping you like!","","noori",gen).then(()=>{ if(!live(gen)) return; blinkNum("n",o.n);
       PZ.querySelectorAll(".hit").forEach(h=>{ h.classList.remove("showme"); void h.getBBox(); h.classList.add("showme"); setTimeout(()=>h.classList.remove("showme"),2400); });
       say(`The top number is ${o.n}. The parrot wants ${o.n} parts. Tap them to add the topping.`); S.busy=false;
-      showSlices(o.n,true); });   // hands-on, as with the giraffe: the hand shows a topping, then the parts one by one, then CHECK
+      // review 6: the hand shows each step but the child chooses: any topping (it moves from bowl to bowl), then the pizza, then CHECK
+      const key=S.lv+":"+S.i;
+      stepHand(()=>!S.topping?[...document.querySelectorAll("#slots .katori")]:S.covered.size<o.n?[$("boardwrap")]:[$("done")],
+        ()=>S.phase!=="top"||S.lv+":"+S.i!==key||!live(gen)); });
     return; }
-  if(LEVELS[S.lv].cut) say(o.top);   // Level 1.2: Noori; Level 1.1 keeps the customer's order on screen
+  if(LEVELS[S.lv].cut) say(topLine(o));   // Level 1.2: Noori; Level 1.1 keeps the customer's order on screen
   armIdle();
-  if(S.i===0 && !S.hinted) setTimeout(showHint,400);
+  if(S.i===0 && !S.hinted){ const g0=S.gen; (async()=>{ while(g0===S.gen&&VOICE.busy()) await sleep(150); await sleep(700); if(g0===S.gen) showHint(); })(); }   // review 10: after the order has been said
 }
 /* inactivity (sheet: Inactivity VO): after a while with no tap, the reminder line, and the number glows / the moulds shimmer */
 let IDLE={t:0,key:""};
 function armIdle(){ const key=S.gen+":"+S.phase; IDLE.key=key; clearTimeout(IDLE.t);
   IDLE.t=setTimeout(function nudge(){ const o=cur(); if(IDLE.key!==S.gen+":"+S.phase||S.busy||!$("tut").hidden||!$("story").hidden||PAUSE.on||o.tut||o.guided) { if(IDLE.key===S.gen+":"+S.phase) IDLE.t=setTimeout(nudge,4000); return; }
-    if(S.phase==="mould"){ say("Which mould cuts the right number of parts?"); document.querySelectorAll(".mould").forEach(m=>{ m.classList.remove("pulseok"); void m.offsetWidth; m.classList.add("pulseok"); setTimeout(()=>m.classList.remove("pulseok"),2400); }); }
-    else if(S.phase==="top"&&o.idle){ say(o.idle); blinkNum("n",o.n); }
+    if(S.phase==="mould"){ say(moulLine(o)); document.querySelectorAll(".mould").forEach(m=>{ m.classList.remove("pulseok"); void m.offsetWidth; m.classList.add("pulseok"); setTimeout(()=>m.classList.remove("pulseok"),2400); }); }
+    else if(S.phase==="top"&&o.idle&&tellTop()&&IDLE.top!==S.gen){ IDLE.top=S.gen; say(o.idle); blinkNum("n",o.n); }   // review 7: once, and only on the first two orders
     else return;
     IDLE.t=setTimeout(nudge,20000); },14000); }
 addEventListener("pointerdown",()=>{ if(IDLE.key) armIdle(); },true);
@@ -2281,23 +2310,27 @@ async function useMould(k,btn){
   mouldHand(false);
   if(k===o.d){
     if(o.tut) say(`${o.d} equal parts. Well done!`,"good"); else say(o.cut||`${o.d} equal ${pieceName(o,k).toLowerCase()}!`,"good","billu"); Sound.good(); guideMood("cheer");
-    await countParts(gen); if(!live(gen)) return;
+    await wait(500); if(!live(gen)) return;   // review 10: no 1-2-3 numbers on the cut slices
     await swapTray(showKatoris,gen); if(!live(gen)) return;
     beginTopping();
   } else {
     S.tries++; Sound.bad(); btn.classList.add("wrong"); custMood("sad"); guideMood("hmm");
     PZ.classList.add("bad"); boardFx("wiggle");
-    // wrong moulds for this order: 1st try again, 2nd a hint, 3rd the hand points at the right mould
+    // review 6, wrong moulds for this order: 1st "is this how many parts?", 2nd the cut parts are counted and the denominator is the hint,
+    // 3rd we do it together: the hand on the right mould (only it can be tapped). Each line is heard to the end before the pizza resets.
     const key=S.lv+":"+S.i; if(S.mwKey!==key){ S.mwKey=key; S.mw=0; } S.mw++;
-    say(S.mw===1?"Hmm, is that how many parts the order needs? Try again.":(o.mhint||"Check the denominator and pick the correct mould."),"bad");
-    if(S.mw===1) blinkNum("d",4);
-    if(S.mw>=2){ blinkNum("d",3); const rm=document.querySelector(`.mould[data-m="${o.d}"]`); if(rm){ rm.classList.remove("pulseok"); void rm.offsetWidth; rm.classList.add("pulseok"); setTimeout(()=>rm.classList.remove("pulseok"),3200); } }
-    await wait(1600); if(!live(gen)) return;
+    const spoken=sayW(S.mw===1?"Is this how many parts are required? Check the order again."
+      :S.mw===2?"Check the denominator and cut the pizza into as many parts as the denominator says."
+      :`Let’s do it together. This mould will cut the pizza into ${o.d} parts, as the denominator says. Tap this mould.`,"bad",undefined,gen);
+    blinkNum("d",S.mw===1?4:3);
+    let counted=null; if(S.mw===2){ await wait(400); if(!live(gen)) return; counted=countParts(gen,spoken); setTimeout(()=>{ if(live(gen)) blinkNum("d",o.d); },1200); }   // the numbers on the slices show how many this mould cut, while the hint is said
+    if(S.mw>=3){ mouldHand(true); }
+    await Promise.all([spoken,wait(1600),counted]); if(!live(gen)) return;
     btn.classList.remove("wrong"); PZ.classList.remove("bad");
     PZ.querySelectorAll(".part").forEach(p=>p.style.transform="none");      // the pieces close up again
-    await wait(700); if(!live(gen)) return;
+    await wait(500); if(!live(gen)) return;
     S.k=1; G=geom(o.shape,1); renderWhole(true); boardFx("in");               // a fresh whole pizza
-    if(S.mw>=3){ mouldHand(true); say(`Let me show you! The denominator is ${o.d}. Tap this mould: it cuts ${o.d} equal parts.`); }
+    if(S.mw>=3) mouldHand(true);   // (placed again: the board has moved back in)
     S.busy=false;
   }
 }
@@ -2342,7 +2375,7 @@ function endDrag(e){
   window.removeEventListener("pointermove",moveDrag);
   if(!drag) return; const d=drag; drag=null;
   if(d.ghost) d.ghost.remove(); if(d.over) d.over.classList.remove("hov");
-  if(!d.moved){ pickTopping(d.kind); if(cur().tut||cur().guided) return; say(`Now tap the ${pieceName(cur()).toLowerCase()} to add ${TOPPINGS.find(t=>t.k===d.kind).name.toLowerCase()}.`); return; }
+  if(!d.moved){ pickTopping(d.kind); if(cur().tut||cur().guided||!tellTop()||S.tapTold===S.gen) return; S.tapTold=S.gen; say(`Now tap the ${pieceName(cur()).toLowerCase()} to add ${TOPPINGS.find(t=>t.k===d.kind).name.toLowerCase()}.`); return; }
   let h=d.over||hitAt(e.clientX,e.clientY);
   if(!h){ const i=nearFree(e.clientX,e.clientY); if(i<0) return; h={dataset:{i}}; }   // dropped near the pizza: the nearest empty slice
   if(S.covered.has(+h.dataset.i)){ slotTaken(+h.dataset.i); return; }   // a topped slice keeps its topping
@@ -2398,7 +2431,7 @@ function afterChange(){
   const o=cur(); setCount(); setDone("done",S.covered.size>0,S.covered.size===o.n);
   if(o.guided){ if(S.covered.size===o.n) say("Great! Now tap CHECK to serve it."); return; }
   if(o.tut){ if(S.covered.size===o.n&&!/Two parts are ready/.test(S.sayPlain)){ say("Great! Two parts are ready. Now, serve it."); } return; }   // the guiding hand moves on to CHECK by itself
-  { const want=LEVELS[S.lv].cut?o.top:custLine(o);   // review 2: the instruction is not said again when it is already the line on screen
+  { const want=topLine(o);   // review 2: the instruction is not said again when it is already the line on screen
     if(want!==S.sayPlain&&/^(Is that|Now tap|That slice|Put the topping)/.test(S.sayPlain)) say(want); }
 }
 PZ.addEventListener("click",e=>{
@@ -2444,12 +2477,14 @@ async function miss(){
   if(S.tw>=3) showSlices(o.n);   // third wrong attempt: show how
 }
 /* show how: the n slices to top glow one by one and the hand points at the first one */
+/* review 6: the bowl the hand is on changes every 1.1 s, so it points at the whole lot of toppings, not just the tomatoes */
+const cycleBowl=()=>{ const ks=[...document.querySelectorAll("#slots .katori")].filter(k=>k.getClientRects().length); return ks.length?ks[Math.floor(performance.now()/1100)%ks.length]:null; };
 function showSlices(n,quiet){
   blinkNum("n",n);
   for(let i=0;i<n&&i<G.parts.length;i++) setTimeout(()=>{ const h=partEl(i)&&partEl(i).querySelector(".hit"); if(h&&S.phase==="top") h.classList.add("showme"); },i*260);
   const key=S.lv+":"+S.i;
   guide(()=>{ if(S.phase!=="top"||S.lv+":"+S.i!==key) return null;
-    if(!S.topping){ const k=document.querySelector(".katori"); if(k&&quiet) k._lockTo=$("slots"); return k; }   // first a topping: the hand on a bowl (guided: any bowl may be picked)
+    if(!S.topping){ const k=cycleBowl(); if(k&&quiet) k._lockTo=$("slots"); return k; }   // first a topping: the hand moves from bowl to bowl (review 6: any topping may be picked)
     if(S.covered.size<n){ let i=[...Array(n).keys()].find(i=>!S.covered.has(i));   // then the glowing slices, one by one
       if(i===undefined) i=G.parts.findIndex((_,j)=>!S.covered.has(j)); const h=partEl(i)&&partEl(i).querySelector(".hit"); return h; }
     if(S.covered.size===n) return $("done");                                    // then DONE
@@ -2467,7 +2502,8 @@ async function serve(){
     document.body.classList.add("platescene"); await plateScene(gen); if(!live(gen)) return; confetti();
     await sleep(1800); if(!live(gen)) return; document.body.classList.remove("platescene");
     await sayW("Meow-gnificent! Your turn now!","good","billu",gen); if(!live(gen)) return;
-    await sayW("Read the order, add the topping, and serve!","","noori",gen); if(!live(gen)) return;
+    await hostScene([["noori","Read the order, add the topping, and serve!"]],gen); if(!live(gen)) return;   // review 6: the pizzas go; Noori, big, says it
+    await sleep(600); if(!live(gen)) return;
     S.tut=null; S.i=0; SAUCE(()=>loadOrder()); return; }   // after the confetti has landed, the sauce brings the first real order
   if(o.tut){   // Tutorial 1.2: the plates, Noori's line about them, then Billu brings in the first real order
     await plateScene(gen); if(!live(gen)) return; confetti();
@@ -2645,11 +2681,26 @@ function next(){ S.i++;
     if(S.lv==="1.1"){ endOf11(); return; }   // no end card after Level 1.1: Billu and Noori say the round's lines, then straight on to Level 1.2
     showEnd(); return; }
   SAUCE(()=>loadOrder()); }   // every new question comes in behind the sauce splat
-async function endOf11(){ const L=LEVELS["1.1"], gen=++S.gen; S.phase="idle"; S.busy=true; clearPlateScene(); document.body.classList.remove("platescene");
+async function endOf11(){ const L=LEVELS["1.1"], gen=++S.gen; S.phase="idle"; S.busy=true;   // review 6: the plates are cleared once the table has faded (hostScene)
   Sound.win(); confetti(); setDone("next",false);
-  await sayW(L.end[0],"good","billu",gen); if(!live(gen)) return;
-  await sayW(L.end[1],"good","noori",gen); if(!live(gen)) return;
+  // review 6: no pizzas on the table: Billu and Noori, big, say the round's lines
+  $("cust").innerHTML=""; await hostScene([["billu",L.end[0],"good"],["noori",L.end[1],"good"]],gen); if(!live(gen)) return;
+  await sleep(600); if(!live(gen)) return;
   SAUCE(()=>startLevel("1.2")); }
+/* review 6: the characters themselves, big in the middle of the table, saying their lines (everything else on the table steps away);
+   the one speaking bobs as they talk. lines: [[who,text,tone]]. loadOrder clears it. */
+async function hostScene(lines,gen){
+  const st=$("stage"); st.querySelectorAll(".hostscene").forEach(e=>e.remove());
+  const cast=[...new Set(lines.map(l=>l[0]))], L=document.createElement("div"); L.className="hostscene n"+cast.length; L.setAttribute("aria-hidden","true");
+  // review 10: the instruction panel steps away; each line is said in a speech bubble beside the character who says it
+  L.innerHTML=cast.map((w,k)=>`<figure class="host" data-w="${w}" data-side="${cast.length>1&&k>0?"l":"r"}"><div class="hbub"><span></span></div><img src="${A}${w==="billu"?"billu_happy":"noori"}.webp" alt=""></figure>`).join("");
+  document.body.classList.add("hosting"); stopGuide(); hideHint(); await sleep(380);   // the table fades first, then the plates are cleared out of sight
+  clearPlateScene(); document.body.classList.remove("platescene"); if(!live(gen)) return L;
+  st.appendChild(L); void L.offsetWidth; L.classList.add("in");
+  for(const [w,t,tone] of lines){ L.querySelectorAll(".host").forEach(f=>{ const on=f.dataset.w===w; f.classList.toggle("talk",on); if(on){ const b=f.querySelector(".hbub span"); b.textContent=t; const bb=b.parentNode; bb.classList.remove("on"); void bb.offsetWidth; bb.classList.add("on"); } });
+    await sayW(t,tone||"",w,gen); if(!live(gen)) return L; }
+  L.querySelectorAll(".host").forEach(f=>f.classList.remove("talk")); return L; }   // the last bubble stays up until the scene goes
+function hostSceneOff(){ document.body.classList.remove("hosting"); document.querySelectorAll(".hostscene").forEach(e=>e.remove()); }
 
 /* ---------- hint, confetti, end ---------- */
 let hintAnim=null;
@@ -2789,10 +2840,11 @@ async function rollScroll(open,gen){
   const t=$("tut"), rig=t.querySelector(".rig");
   if(open){
     t.hidden=false; t.style.setProperty("--u",0); void t.offsetWidth; t.classList.add("on");
-    await tw(900,k=>{ rig.style.transform=`translateY(calc(${(-110*(1-k)).toFixed(2)}*var(--vh)))`; },easeOutBack);
+    // review 7: the board came in too slowly (3 s before the lesson began): it drops and unrolls in about 1.3 s
+    await tw(420,k=>{ rig.style.transform=`translateY(calc(${(-110*(1-k)).toFixed(2)}*var(--vh)))`; },easeOutBack);
     if(gen!==TUT.gen) return;
     Sound.plop&&Sound.plop();
-    await tw(1100,k=>t.style.setProperty("--u",k.toFixed(4)),easeInOut);
+    await tw(480,k=>t.style.setProperty("--u",k.toFixed(4)),easeInOut);
     t.classList.add("open");
   } else {
     await CURTAIN.cover();
@@ -2876,13 +2928,13 @@ async function lCut(svg,o={}){
     await tw((o.ms||520)*1.7,t=>{ cu.setAttribute("transform",`translate(${x1+(x2-x1)*t} ${y1+(y2-y1)*t}) rotate(${a})`); L.setAttribute("stroke-dashoffset",len*(1-t)); },easeInOut);
   }
   lDraw(svg,svg._d,{cut:true,open:true});
-  await lCount(svg);   // after each cut the parts are counted 1, 2, 3… once, as in the orders; then the numbers go
+  await lCount(svg,o.step,o.hold);   // after each cut the parts are counted 1, 2, 3… once, as in the orders; then the numbers go
 }
-async function lCount(svg){ if(TUT.fast) return;
+async function lCount(svg,step=260,hold=1000){ if(TUT.fast) return;
   const g=svg._g, n=g.parts.length, ov=document.createElementNS("http://www.w3.org/2000/svg","g"); ov.setAttribute("class","lcount"); svg.appendChild(ov);
-  ov.innerHTML=g.parts.map((p,i)=>`<g class="badge" transform="translate(${p.cx.toFixed(1)} ${p.cy.toFixed(1)})"><g class="bi" style="animation-delay:${i*260}ms"><circle r="${n>6?44:56}"/><text y="${n>6?17:21}" style="font-size:${n>6?50:62}px">${i+1}</text></g></g>`).join("");
-  for(let i=0;i<n;i++) setTimeout(()=>{ if(Sound.tick) Sound.tick(i); },i*260);
-  await sleep(n*260+1000);
+  ov.innerHTML=g.parts.map((p,i)=>`<g class="badge" transform="translate(${p.cx.toFixed(1)} ${p.cy.toFixed(1)})"><g class="bi" style="animation-delay:${i*step}ms"><circle r="${n>6?44:56}"/><text y="${n>6?17:21}" style="font-size:${n>6?50:62}px">${i+1}</text></g></g>`).join("");
+  for(let i=0;i<n;i++) setTimeout(()=>{ if(Sound.tick) Sound.tick(i); },i*step);
+  await sleep(n*step+hold);
   ov.querySelectorAll(".badge").forEach(b=>b.classList.add("out")); await sleep(380); ov.remove(); }
 const lPart=(svg,i)=>svg.querySelector(`.part[data-i="${i}"]`);
 function lTop(svg,i){ lPart(svg,i).querySelector(".tops").innerHTML=piecesSVG(svg._g,i,svg._d,svg._top,true); if(Sound.plop) Sound.plop(); }
@@ -2904,13 +2956,19 @@ const lHi=(...els)=>els.forEach(e=>e&&e.classList.add("hi"));   // the fraction 
 /* review 2: a quick pop (and a sparkle) on whatever the voice is talking about */
 const bumpEl=el=>{ if(!el) return; el.animate([{transform:"scale(1)"},{transform:"scale(1.12)"},{transform:"scale(1)"}],{duration:700,easing:"cubic-bezier(.3,1.5,.5,1)"}); if(window.KSFX) KSFX.play("sparkle",{vol:.22}); };
 const lPop=el=>{ if(!el) return; el.animate([{scale:"1"},{scale:"1.22"},{scale:"1.06"},{scale:"1.22"},{scale:"1"}],{duration:1400,easing:"ease-in-out"}); if(window.KSFX) KSFX.play("sparkle",{vol:.25}); };
+/* review 6: "Numerator" / "Denominator" in bold red, with a hand-drawn arrow from the number it names (drawn in as it appears) */
+const lCall=(card,which,still)=>card.replace(/<\/div>$/,`<span class="lcall ${which}${still?" still":""}" aria-hidden="true"><svg viewBox="0 0 100 60"><path class="ar" d="M3 52 C 30 58 44 40 54 28 S 76 9 92 10"/><path class="hd" d="M80 2 L94 10 L82 19"/></svg><em>${which==="n"?"Numerator":"Denominator"}</em></span></div>`).replace('class="lf ','class="lf hascall ');
 const lGlow=(card,which,on=true)=>card.querySelector(which==="n"?"b.n":"b.d").classList.toggle("lit",on);
 
 async function runLearning(ok){
   const page=document.querySelector(".tut .page"), ttl=document.querySelector(".tut .ttl");
   page.classList.add("learning"); ttl.innerHTML=""; ttl.classList.add("gone"); ttl._n=0;   // no title over the lesson
-  const say=(who,t,x)=>{ TUT.fast=!!(window.TUT_RW&&(TUT_RW.ff||TUT_RW.abort)); return tutSay(who,t,{extra:x||1800}); };   /* while BACK replays the lesson, everything stays instant */   // review 2: the lesson moved on too slowly: 1.8 s to look after each line
+  const say=(who,t,x)=>{ TUT.fast=!!(window.TUT_RW&&(TUT_RW.ff||TUT_RW.abort)); return tutSay(who,t,{extra:x||1200}); };   /* review 8: 1.2 s after each line (was 1.8 s) */   /* while BACK replays the lesson, everything stays instant */   // review 2: the lesson moved on too slowly: 1.8 s to look after each line
   const wait=ms=>TUT.fast?sleep(1):sleep(ms*2.2);
+  // review 6: a line held open for its pictures (27–42 s) moves on 1.2 s after the voice and the pictures are both done
+  // (it used to sit there until the long hold ran out). fin is the line's own resolver, taken right after say().
+  const endLine=async(s,fin)=>{ while(ok()&&!TUT.fast&&(VOICE.busy()||PAUSE.on)) await sleep(100); if(!TUT.fast) await sleep(1200);
+    if(ok()&&fin&&tutNext===fin){ tutNext=null; fin(); } await s; };
   // review 2: things happen as the voice says them (t = seconds into the line's clip)
   const at=(t,fn)=>{ const st=$("tutLearn").innerHTML.length&&$("tutLearn").firstElementChild;   // a timed step belongs to the screen it was set on: if NEXT has moved on, it does nothing
     const run=()=>{ if(!ok()||(st&&!st.isConnected)) return; try{ fn(); }catch(e){} };
@@ -2944,18 +3002,19 @@ async function runLearning(ok){
     // the pizza alone in the middle; once cut and topped, a white plate slides in beside it and the topped parts are served onto it
     lStage(`<div class="lsrv"><div class="li lsp">${lPizzaHTML("lA")}</div><div class="lplw" id="lPlw"><img class="lplate" id="lPl" src="assets/draft2/plate_white.svg?v=a2b6a1af" alt=""></div><div id="lAc"></div></div>`,"serveplate");
     lDraw($("lA"),d,{top});
-    const s=say("noori",line,d>6?32000:27000), P=$("lA");   // the line stays up until the parts are on the plate
-    await lCut(P,{ms:d>6?340:440}); if(!ok()) return;
-    await wait(250);
-    for(let i=0;i<n;i++){ lLit(P,i); if(Sound.tick) Sound.tick(i); await wait(300); }   // review 3: the parts to serve glow (no topping), so the served slices are the same plain cheese pizza as the board
-    await wait(350); if(!ok()) return;
-    $("lPlw").classList.add("in"); if(Sound.pop) Sound.pop(); await wait(420); if(!ok()) return;   // the plate comes in; the pizza moves over to make room
-    lServePlate(P,$("lPl"),[...Array(n).keys()]); await wait(TUT.fast?0:350+n*170); if(!ok()) return;
+    const s=say("noori",line,d>6?32000:27000), fin=tutNext, P=$("lA");   // the line stays up until the parts are on the plate
+    // review 8: the cutting and serving happen while the line is said (they used to run on for ~10 s after it)
+    await lCut(P,{ms:d>6?250:320,pause:200,step:170,hold:450});   // review 10: the cutter a little slower again if(!ok()) return;
+    await wait(80);
+    for(let i=0;i<n;i++){ lLit(P,i); if(Sound.tick) Sound.tick(i); await wait(90); }   // review 3: the parts to serve glow (no topping), so the served slices are the same plain cheese pizza as the board
+    await wait(120); if(!ok()) return;
+    $("lPlw").classList.add("in"); if(Sound.pop) Sound.pop(); await wait(200); if(!ok()) return;   // the plate comes in; the pizza moves over to make room
+    lServePlate(P,$("lPl"),[...Array(n).keys()]); await sleep(TUT.fast?1:950+n*170); if(!ok()) return;   // review 8: just as long as the parts take to fly
     // review 2: each fraction card sits right under what it describes: "Served 4/5" under the plate, "Left 1/5" under the board
     { const sw=document.createElement("div"); sw.className="lleft lserved"; sw.innerHTML=`<span class="lword">Served</span>${lCard(n,d)}`; $("lPlw").appendChild(sw); lHi(sw.querySelector(".lf")); if(Sound.pop) Sound.pop(); }
     await wait(250);
     { const lw=document.createElement("div"); lw.className="lleft"; lw.innerHTML=`<span class="lword">Left</span>${lCard(d-n,d)}`; document.querySelector("#tutLearn .lsp").appendChild(lw); if(Sound.pop) Sound.pop(); }
-    await s; if(!ok()) return; await wait(300); }
+    await endLine(s,fin); if(!ok()) return; }
   // 6 and 7: each fraction card with its cut pizza above it; the served parts are topped and glow
   const pzCards=list=>{ lStage(list.map(([n,d],k)=>`<div class="li pzc">${lPizzaHTML("lQ"+k)}${lCard(n,d,"","lQc"+k)}</div>`).join(""),"pzcards pz"+list.length);
     list.forEach(([n,d,top],k)=>{ const P=$("lQ"+k); lDraw(P,d,{cut:true,top});
@@ -2970,23 +3029,23 @@ async function runLearning(ok){
   // 8. the denominator: one pizza at a time, in the same place (3, then 5, then 8 equal parts)
   // just the pizza being cut and counted, and its card with the bottom number (no 1/2 here; 1/2 comes with Chintu)
   lStage(`<div class="li" id="lSlot"></div>`,"denom");
-  { const s=say("noori","The bottom number is the denominator. It tells us how many equal parts to cut.",42000);   // the line waits for all three pizzas
-    for(const [nn,d] of [[2,3],[4,5],[3,8]]){ $("lSlot").innerHTML=`${lPizzaHTML("lD")}<div id="lDc">${lCard(nn,d,"fd")}<div class="lword">Denominator</div></div>`; lDraw($("lD"),d);   // review 3: the whole fraction, the bottom number highlighted (the same pattern as the numerator)   // the card stands beside the pizza the whole time
-      await lCut($("lD"),{ms:400,pause:450}); if(!ok()) return; lPulse($("lD")); if(window.KSFX) KSFX.play("sparkle",{vol:.25}); await wait(1500); if(!ok()) return; }
-    await s; if(!ok()) return; }
+  { const s=say("noori","The bottom number is the denominator. It tells us how many equal parts to cut.",42000), fin=tutNext;   // the line waits for all three pizzas
+    for(const [nn,d] of [[2,3],[4,5],[3,8]]){ $("lSlot").innerHTML=`${lPizzaHTML("lD")}<div id="lDc">${lCall(lCard(nn,d,"fd"),"d")}</div>`; lDraw($("lD"),d);   // review 3: the whole fraction, the bottom number highlighted (the same pattern as the numerator)   // the card stands beside the pizza the whole time
+      await lCut($("lD"),{ms:180,pause:120,step:150,hold:400}); if(!ok()) return; lPulse($("lD")); if(window.KSFX) KSFX.play("sparkle",{vol:.25}); await wait(250); if(!ok()) return; }   // review 8: quicker cuts, so the three pizzas fit the line (they ran on for 24 s after it)
+    await endLine(s,fin); if(!ok()) return; }
   // 9. the numerator: one pizza at a time: one half goes to Chintu, then 2/3, then 3/5
   // the card on the left, the pizza in the middle, Chintu (the whole monkey) on the right: his half flies over to him.
   // Then 2/3 and 3/5: Chintu leaves and the big card always shows the pizza's own fraction
   // the pizza on the left, its card (with "Numerator") on the right: 1/2, then 2/3, then 3/5; the parts the customer wants get the topping and pop up
-  lStage(`<div class="li" id="lSlot"></div><div class="li" id="lHw">${lCard(1,2,"big fn","lH")}<div class="lword">Numerator</div></div>`,"numer");
-  { const s=say("noori","The top number is the numerator. It tells us how many parts the customer wants.",36000);   // the line waits for all three pizzas
+  lStage(`<div class="li" id="lSlot"></div><div class="li" id="lHw">${lCall(lCard(1,2,"big fn","lH"),"n")}</div>`,"numer");
+  { const s=say("noori","The top number is the numerator. It tells us how many parts the customer wants.",36000), fin=tutNext;   // the line waits for all three pizzas
     let first=true;
     for(const [d,n] of [[2,1],[3,2],[5,3]]){
-      if(!first){ $("lHw").firstElementChild.outerHTML=lCard(n,d,"big fn","lH"); } first=false;
+      if(!first){ $("lHw").firstElementChild.outerHTML=lCall(lCard(n,d,"big fn","lH"),"n",true); } first=false;
       $("lSlot").innerHTML=`${lPizzaHTML("lN")}`; lDraw($("lN"),d,{cut:true}); const P=$("lN");
-      await wait(450); for(let i=0;i<n;i++){ lTop(P,i); lLit(P,i); await wait(380); }
-      await wait(1300); if(!ok()) return; }
-    await s; if(!ok()) return; }
+      await wait(200); for(let i=0;i<n;i++){ lTop(P,i); lLit(P,i); await wait(240); }   // review 8: quicker, so the three pizzas fit the line
+      await wait(500); if(!ok()) return; }
+    await endLine(s,fin); if(!ok()) return; }
   // 10. 2/3, read two ways
   lStage(`<div class="li row">${lPizzaHTML("lA")}<div class="li">${lCard(2,3,"big")}</div></div><img class="lbillu" src="${A}billu_happy.webp" alt="Billu">`);
   lDraw($("lA"),3,{cut:true,tops:[0,1]});
@@ -2994,13 +3053,13 @@ async function runLearning(ok){
   // review 2: as Billu says it, the 3 equal parts pulse, then the 2 he serves
   { const P=$("lA"), s=say("billu","I get it! For 2/3, I cut 3 equal parts and serve 2.");
     at(3.4,()=>lPulse(P)); at(5.0,()=>{ lLit(P,0); lLit(P,1); }); await s; } if(!ok()) return;
-  await say("noori","Yes! We read it as ‘two upon three’ or ‘two by three’."); if(!ok()) return;
+  await say("noori","Yes! We read it as ‘two by three’."); if(!ok()) return;
   // 11. 5/8
   lStage(`<div class="li row">${lPizzaHTML("lA")}<div class="li">${lCard(5,8,"big")}</div></div>`);
   lDraw($("lA"),8,{cut:true,tops:[0,1,2,3,4],top:"mushroom"});
   lHi($("tutLearn").querySelector(".lf"));
   // review 2: the 5 topped parts pop one by one as "5 parts" is said, then all 8 as "out of 8"
-  { const P=$("lA"), s=say("noori","5/8 means 5 parts out of 8. We read it as ‘five-eighths’. You may also hear ‘five upon eight’ or ‘five by eight’.");
+  { const P=$("lA"), s=say("noori","5/8 means 5 parts out of 8. We read it as ‘five by eight’.");
     at(1.4,()=>[0,1,2,3,4].forEach(i=>setTimeout(()=>{ if(ok()){ lLit(P,i); if(Sound.tick) Sound.tick(i); } },i*180))); at(2.7,()=>lPulse(P)); await s; } if(!ok()) return;
   // 12. Billu is ready
   lStage(`<div class="lchar lready"><img src="${A}billu_happy.webp" alt="Billu"></div>`); if(window.SFX&&SFX.ding) SFX.ding();   // review 2: Billu himself, big, on this line
@@ -3013,7 +3072,7 @@ async function runLearning(ok){
       <div class="ot-name">${NM[k]}</div>${lCard(n,d,"ot-fr")}<div class="ot-of">of a pizza</div></div></div>`;
     lStage(`<div class="orails"><div class="orail"><i class="orod"></i>${ORD.slice(0,6).map(ticket).join("")}</div>
       <div class="orail"><i class="orod"></i>${ORD.slice(6).map((o,i)=>ticket(o,i+6)).join("")}</div></div>`,"orders");
-    if(!TUT.fast) ORD.forEach((_,i)=>setTimeout(()=>{ if(ok()&&Sound.plop) Sound.plop(); },50+i*70+380));   // review 3: the tickets are all up at once, so the board is never empty   // each ticket lands with a little pop
+    if(!TUT.fast){ if(window.KSFX) KSFX.play("bell",{vol:.4}); ORD.forEach((_,i)=>setTimeout(()=>{ if(ok()&&Sound.plop) Sound.plop(); },50+i*70+380)); }   // review 10: the order bell as the orders arrive   // review 3: the tickets are all up at once, so the board is never empty   // each ticket lands with a little pop
     await Promise.all([say("noori","So many customers! Can you help us?"),wait(TUT.fast?0:1500)]); if(!ok()) return; }   // the next screen comes after every ticket is up
   // the queue stays on the board until the leaves have covered it (the board is reset after that, in runTutorial),
   // so the old giraffe "Top and serve" board never flashes up between this screen and the tablecloth
@@ -3410,7 +3469,7 @@ function sLine(who,text){ nooriTalk(who==="noori"?text:null);
   p.innerHTML=fracify(noNames(text));   // the panel shows only the words, never the speaker's name
   sBubbleSay(STORY.cast[who],name,text);
   if(STORY.talkOff) STORY.talkOff();
-  sTalk(STORY.cast[who],text,who); $("sNext").classList.remove("wait"); autoClick($("sNext"),text,1500);   // 1.5 s to look after each line (review 2: the page turned too late)
+  sTalk(STORY.cast[who],text,who); $("sNext").classList.remove("wait"); autoClick($("sNext"),text,800);   /* review 10: the story moved too slowly (1.5 s -> 0.8 s after a line) */   // 1.5 s to look after each line (review 2: the page turned too late)
   return W(new Promise(r=>{ STORY.next=r; })).finally(()=>sSpot(null));
 }
 
@@ -3500,7 +3559,7 @@ function sMarkSpeaker(e){
     m.style.left=p.x+"%"; m.style.top=(100-p.y-1.5)+"%"; STORY.spkRaf=requestAnimationFrame(follow); };
   follow();
 }
-function sTitle(small,big){ const t=sAdd(`<div class="stitle"><div><small>${small}</small><b>${big}</b></div></div>`,30); setTimeout(()=>t.remove(),2700); return W(sleep(2300)); }
+function sTitle(small,big){ const t=sAdd(`<div class="stitle"><div><small>${small}</small><b>${big}</b></div></div>`,30); setTimeout(()=>t.remove(),2700); return W(sleep(1380)); }
 /* a full-screen story picture that flashes in over the scene; returns a function that fades it out */
 function sShot(src){
   const el=document.createElement("div"); el.className="sshot"; el.innerHTML=`<img src="${src}" alt="">`;
@@ -3535,7 +3594,7 @@ function carrySlices(e){ e.querySelector(".parts").insertAdjacentHTML("beforeend
 async function eatPiece(pz,i){
   const g=pcOf(pz,i); SFX.chomp();
   g.style.transform="translate(0,-260px) scale(.4)"; g.style.opacity="0";
-  await W(sleep(650));
+  await W(sleep(390));
   pz.querySelector(".hole").insertAdjacentHTML("beforeend",`<path class="holep" d="${pz._pieces[i]}" fill="rgba(255,230,140,0)" stroke="#E0A020" stroke-width="10" stroke-dasharray="26 18" opacity="0"/>`);
 }
 function showHoles(pz){ pz.querySelectorAll(".holep").forEach(h=>{ h.setAttribute("opacity","1"); h.setAttribute("fill","rgba(255,226,120,.55)");
@@ -3680,7 +3739,7 @@ async function storyContext1(){
     atVO(2.35,()=>picPulse(open1,53.9,59.6,5.1,4.6)); atVO(4.1,()=>picPulse(open1,63.6,60,3.9,4.2));
     await ln; done=true; await wave; S1.set("billu0"); }
   // scene 2 (picture): Chintu with his 1/2 card, Billu behind the whole pizza
-  await W(sleep(800));   // a moment on the picture before it changes (review 2: the page turns sooner)
+  await W(sleep(480));   // a moment on the picture before it changes (review 2: the page turns sooner)
   let open2=document.createElement("div"); open2.className="sshot"; open2.innerHTML=`<img src="assets/story/scene2_whole.webp?v=00538da1" alt="">`;
   aN.remove(); aB.remove(); await W(sceneBook(open1,open2));
   const aC=anchor(15.5,39,17.5,36,"chintu"), aB2=anchor(60.5,35,16,40,"billu");
@@ -3692,17 +3751,17 @@ async function storyContext1(){
       const talking=(window.VOICE&&VOICE.busy())||performance.now()-t0<1800; im.src=talking?F[1+(k++%3)]:F[0]; },150);   // mouth moves while he speaks (at least the first 1.8 s)
     STORY.noSpot=true; const sp=picSpot(open2,[[50.5,77.5,15.5,12],[26,55,11,20]]);
     const ln=sLine("chintu","Half a pizza, please!"); atVO(.6,()=>picPulse(open2,50.5,77.5,15,11.5,2400,1.08)); await ln; STORY.noSpot=false; if(sp) sp.remove(); clearInterval(t); im.src=F[0]; }
-  await W(sleep(800));   // a moment on the picture before it changes
+  await W(sleep(480));   // a moment on the picture before it changes
   // ...then the same picture with the pizza cut into one big and one tiny piece, as Billu says it
   const BF=[0,1,2,3].map(k=>`assets/story/scene2_half_talk${k}.webp`); BF.forEach(u=>{ new Image().src=u; });   // Billu's 4 talking faces (0 = mouth shut)
   const cut2=document.createElement("div"); cut2.className="sshot"; cut2.innerHTML=`<img src="${BF[0]}" alt="">`;
   await W(sceneBook(open2,cut2)); open2=cut2; picZoom(cut2,62,66,1.4,[aB2],2500);   // slowly in on Billu and the cut pizza
-  await W(sleep(1500));   // once the zoom has landed, his mouth starts moving and the bubble comes up with it
+  await W(sleep(900));   // once the zoom has landed, his mouth starts moving and the bubble comes up with it
   { const stopLips=lipSync(cut2.querySelector("img:not(.blur)"),BF,[0,1,3,2]);   // shut, a little open, open, wide open
     STORY.noSpot=true; STORY.bubAt=[70,18,16,1]; SFX.roll(); await sLine("billu","Easy! Two pieces!"); STORY.bubAt=null; STORY.noSpot=false;
     stopLips(); }
   // scene 3 (picture): Chintu points at the big piece, Noori (on the right) is not impressed
-  await W(sleep(800));   // a moment on the picture before it changes
+  await W(sleep(480));   // a moment on the picture before it changes
   const open3=document.createElement("div"); open3.className="sshot"; open3.innerHTML=`<img src="assets/story/scene3_puzzled.webp?v=38367274" alt="">`;
   aC.remove(); aB2.remove(); await W(sceneBook(open2,open3));
   const c3=anchor(9,33,24,44,"chintu"), n3=anchor(69,31,19,46,"noori");   // Noori stands on the right (Billu is not in this picture)
@@ -3712,7 +3771,7 @@ async function storyContext1(){
   STORY.bubAt=[2,20,16,0]; await sLine("chintu","I want the bigger half!");
   // review 2: as Noori names the problem, the camera moves in on the pizza, Billu and Noori, the rest dims, and the two unequal pieces pulse
   picZoom(open3,60,62,1.15,[c3,n3],1600); const sp3=picSpot(open3,[[49,81,19,12],[50,47,10,23],[78,55,10,25]]);
-  await W(sleep(900)); if(window.KSFX) KSFX.play("oops",{vol:.3});
+  await W(sleep(540)); if(window.KSFX) KSFX.play("oops",{vol:.3});
   STORY.bubAt=[75.3,21.2,15,"down"];
   const ln3=sLine("noori","These pieces aren’t equal, so neither is a half. Let’s learn about fractions!");
   atVO(.4,()=>{ picPulse(open3,44.8,81.5,14,11,2000,1.08); setTimeout(()=>picPulse(open3,62.3,81,5,10,2000,1.14),2100); });
@@ -5031,7 +5090,7 @@ html body .fr b.blink{display:inline-block;animation:numPulse .65s ease-in-out 5
     Object.assign(Sound,{
       pick(){ K("pick"); }, plop(){ K("plop",{rate:.92+Math.random()*.2}); }, pop(){ K("unplop"); },
       tick(i){ K("tick",{rate:1+(i||0)*.06}); }, cut(){ K("cut",{rate:.95+Math.random()*.1}); }, thunk(){ K("press"); },
-      good(){ K("correct"); K("chimes",{delay:.25}); K("giggle",{delay:.9,vol:.3}); },
+      good(){ K("correct"); K("chimes",{delay:.25}); },   // review 6: no "yay" after a right answer (the confetti is enough)
       bad(){ K("wrong"); }, win(){ K("fanfare"); K("cheer",{delay:.3}); },
       drum(){ K("drumroll"); } });
     Sound._old=o; }
@@ -5041,7 +5100,7 @@ html body .fr b.blink{display:inline-block;animation:numPulse .65s ease-in-out 5
       pop:()=>K("tap"),roll:()=>K("cut"),paper:()=>K("swish"),boing:()=>K("wrong"),jingle:()=>K("sparkle"),step:()=>{}};
     Object.keys(map).forEach(k=>{ SFX[k]=function(){ if(!quiet()) map[k](); }; }); }
   // the confetti bursts with a cheer
-  if(typeof window.confetti==="function"){ const c0=window.confetti; const f=function(...a){ K("cheer",{vol:.32}); return c0.apply(this,a); }; Object.assign(f,c0);
+  if(typeof window.confetti==="function"){ const c0=window.confetti; const f=function(...a){ return c0.apply(this,a); };   // review 6: the confetti no longer comes with a "yay" cheer Object.assign(f,c0);
     // review 2 ("the NEXT button is not working"): a real tap on NEXT used to wait for every piece of confetti to land first (2 s and more of
     // nothing happening); now the paper drops at once and the game moves on straight away
     f.busy=()=>(performance.now()-(window.__nextTap||0)<6000)?false:(c0.busy?c0.busy():false); f.hurry=c0.hurry; window.confetti=f; try{ confetti=f; }catch(e){} }
@@ -5483,7 +5542,7 @@ let taught=false;
 window.showHint=function(){ if(S.phase!=="top"||S.covered.size||S.hinted) return; const o=cur(); if(!o||o.tut||o.guided) return;
   S.hinted=true; say("Pick a topping first!"); const key=S.lv+":"+S.i;
   guide(()=>{ if(S.phase!=="top"||S.lv+":"+S.i!==key||S.covered.size) return null;
-    if(!S.topping){ const k=document.querySelector("#slots .katori"); if(k) k._lockTo=document.body; return k; }
+    if(!S.topping){ const k=cycleBowl(); if(k) k._lockTo=document.body; return k; }   // review 6: the hand moves over all the toppings
     const h=partEl(0)&&partEl(0).querySelector(".hit"); if(h) h._lockTo=document.body; return h; }); };
 
 /* ===== P1.7 wrong answer: keep the pizza, mark the wrong slices, say exactly what was wrong; clear after 2.5 s or a tap.
@@ -5491,11 +5550,16 @@ window.showHint=function(){ if(S.phase!=="top"||S.covered.size||S.hinted) return
 window.miss=async function(){ const o=cur(), gen=S.gen;
   S.tries++; S.busy=true; Sound.bad(); guideMood("hmm"); custMood("sad");
   const key=S.lv+":"+S.i; if(S.twKey!==key){ S.twKey=key; S.tw=0; } S.tw++;
-  const x=S.covered.size, who=capF(custWho(o)), line=`You served ${x} ${x===1?"part":"parts"}. ${who} wants ${o.n}.`;
-  say(line,"bad"); announce(line);
+  // review 6: 1st wrong try "Check the numerator."; 2nd says what was made and what was wanted; 3rd the hand shows how (below)
+  const x=S.covered.size, who=capF(custWho(o)), pc=v=>v===1?"piece":"pieces";
+  const line=S.tw===1?"Check the numerator."
+    :S.tw===2?`You prepared ${x} ${x===1?"part":"parts"}. ${who} ${o.duo?"want":"wants"} ${o.n}. Make ${o.n} ${pc(o.n)}${x>o.n?" only":""}.`
+    :`You served ${x} ${x===1?"part":"parts"}. ${who} ${o.duo?"want":"wants"} ${o.n}.`;
+  const spoken=sayW(line,"bad",undefined,gen); announce(line);
   const order=[...S.covered.keys()], wrong=x>o.n?order.slice(o.n):order;
   wrong.forEach(i=>partEl(i)&&partEl(i).classList.add("r3wrong"));
-  $("done").hidden=true; $("done").classList.remove("r3pulse"); blinkNum("n",3);
+  $("done").hidden=true; $("done").classList.remove("r3pulse"); blinkNum("n",S.tw===1?4:3);
+  // the whole line is heard before anything else is said (it used to be cut off after its first sentence); a tap only clears the marks sooner
   await new Promise(res=>{ let t=0; const fin=()=>{ clearTimeout(t); removeEventListener("pointerdown",fin,true); removeEventListener("keydown",fin,true); res(); };
     t=setTimeout(fin,2500); setTimeout(()=>{ addEventListener("pointerdown",fin,true); addEventListener("keydown",fin,true); },250); });
   if(!live(gen)) return;
@@ -5505,9 +5569,11 @@ window.miss=async function(){ const o=cur(), gen=S.gen;
   S.covered.forEach((_,i)=>{ const p=partEl(i); p.querySelector(".tops").innerHTML=""; p.classList.remove("r3wrong"); });
   PZ.querySelectorAll(".r3wrong").forEach(p=>p.classList.remove("r3wrong"));
   S.covered.clear(); S.busy=false; setCount(); setDone("done",false);
-  if(S.tw>=2){ const b=document.querySelector("#slip .rc-frac b"); if(b) b.classList.add("r3glow");
+  if(S.tw>=3){ await spoken; if(!live(gen)||S.phase!=="top") return; const b=document.querySelector("#slip .rc-frac b"); if(b) b.classList.add("r3glow");
     say(`The top number is ${o.n}. Follow the hand and top ${o.n} ${o.n===1?"part":"parts"}.`); showSlices(o.n,true); }
-  else say(LEVELS[S.lv]&&LEVELS[S.lv].cut&&!o.guided&&!o.tut&&o.top?o.top:custLine(o));
+  // the feedback stays on screen until it has been said; then the instruction comes back (only if the child has not moved on)
+  else { const k0=S.covered.size, said=S.sayPlain; await spoken; if(!live(gen)||S.phase!=="top"||S.sayPlain!==said) return;
+    if(!(o.tut||o.guided)) say(topLine(o)); }
 };
 
 /* ===== P1.13 praise, said and written, in a few different words; the star just earned pops ===== */
@@ -5515,7 +5581,7 @@ const praise=o=>{ const who=capF(custWho(o)), f=`${o.n}/${o.d}`;
   return [`Perfect! ${who} gets ${f}!`,`Yum, exactly right! ${who} got ${f} of a pizza.`,servedLine(o)][S.i%3]; };
 { const s0=window.serve; window.serve=function(...a){ const o=cur(), i=S.i, first=S.tries===0; const p=s0.apply(this,a);
     $("done").hidden=true; $("r3cntw")&&($("r3cntw").hidden=true);
-    if(!o.tut&&!o.guided){ const line=praise(o); say(line,"good"); announce(line+" Star "+(S.done.filter(Boolean).length)+" of "+LEVELS[S.lv].orders.length+" filled."); S.r3pop=i; renderTop(); }
+    if(!o.tut&&!o.guided){ const line=praise(o); say(line,"good"); announce(line); S.r3pop=i; renderTop(); }
     return p; }; }
 { const rt0=window.renderTop; window.renderTop=function(...a){ const r=rt0.apply(this,a); const t=$("trail");
     if(t){ t.setAttribute("aria-hidden","false"); t.setAttribute("role","img"); const L=LEVELS[S.lv]; t.setAttribute("aria-label",`Stars: ${S.done.filter(Boolean).length} of ${L.orders.length} orders served`);
@@ -5674,8 +5740,8 @@ setInterval(sweep,400); sweep();
 })();
 </script>
 
-<link rel="stylesheet" href="assets/ui/design.css?v=ds10">
-<script src="assets/ui/design.js?v=ds10"></script>
-<script src="assets/ui/focus.js?v=ds10"></script>
+<link rel="stylesheet" href="assets/ui/design.css?v=ds28">
+<script src="assets/ui/design.js?v=ds28"></script>
+<script src="assets/ui/focus.js?v=ds28"></script>
 </body>
 </html>

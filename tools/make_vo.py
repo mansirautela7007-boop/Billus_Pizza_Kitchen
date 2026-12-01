@@ -49,7 +49,13 @@ def spoken(who, text):
     m = re.match(r'^\s*[A-Z][A-Za-z]+(?: and [A-Z][A-Za-z]+)?(?:\s*\([^)]*\))?:\s*[“"](.*)[”"]\s*⭐?\s*$', t)
     if m:
         t = m.group(1)
-    return t.replace("⭐", "").strip()
+    return fracs(t.replace("⭐", "").strip())
+
+
+def fracs(t):
+    """review 6: fractions are read "3 by 4"; only 1/2 is read as "one half" (never "three quarters" or "two fifths")"""
+    t = re.sub(r"(?<![\d/])1/2(?![\d/])", "one half", t)
+    return re.sub(r"(\d+)\s*/\s*(\d+)", r"\1 by \2", t)
 
 
 async def make(who, text, force=False, words=False, dry=False):

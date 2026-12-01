@@ -575,3 +575,206 @@ html:root body .spotlay .dk{display:none!important}
 /* music on / off: always there, bottom right beside QA, in the story, the lessons and the game */
 html:root body.tutoring .top>#bgmBtn,html:root body .top>#bgmBtn{visibility:visible!important;pointer-events:auto!important;opacity:1!important}
 html:root body #bgmBtn.off{filter:saturate(.35) brightness(.9) drop-shadow(0 4px 5px rgba(50,25,0,.4))!important}
+
+/* =====================================================================================
+   REVIEW 6
+   ===================================================================================== */
+/* lesson: "Numerator" / "Denominator" in bold red with a drawn arrow from the number it names */
+html:root body .tut .lf.hascall{position:relative!important;overflow:visible!important}
+html:root body .tut .lf .lcall{position:absolute;left:calc(100% + .05em);display:flex;align-items:flex-start;font-size:.92em;pointer-events:none;z-index:3;white-space:nowrap}
+html:root body .tut .lf .lcall.d{top:calc(74% - 1.45em)}
+html:root body .tut .lf .lcall.n{top:calc(27% - 1.45em)}
+html:root body .tut .lf .lcall svg{width:2.4em;height:1.45em;flex:0 0 auto;overflow:visible}
+html:root body .tut .lf .lcall path{fill:none;stroke:#23356F;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+html:root body .tut .lf .lcall .ar{stroke-dasharray:130;stroke-dashoffset:130;animation:lcDraw .7s .25s ease-out forwards}
+html:root body .tut .lf .lcall .hd{opacity:0;animation:lcIn .2s .9s ease-out forwards}
+html:root body .tut .lf .lcall em{font:800 1em/1 var(--font-display,"Baloo 2",sans-serif);font-style:normal;color:#B3261E;margin:-.62em 0 0 .08em;letter-spacing:.01em;
+  text-shadow:0 0 .12em #FFF8E8,0 0 .12em #FFF8E8,0 2px 0 rgba(255,248,232,.9);opacity:0;transform:scale(.6);transform-origin:0 60%;animation:lcPop .45s 1s cubic-bezier(.3,1.6,.5,1) forwards}
+html:root body .tut .lf .lcall.still .ar{animation:none;stroke-dashoffset:0}
+html:root body .tut .lf .lcall.still .hd,html:root body .tut .lf .lcall.still em{animation:none;opacity:1;transform:none}
+@keyframes lcDraw{to{stroke-dashoffset:0}}
+@keyframes lcIn{to{opacity:1}}
+@keyframes lcPop{to{opacity:1;transform:none}}
+html:root body .tut .learn.denom #lDc,html:root body .tut .learn.numer #lHw{padding-right:clamp(170px,22vw,330px)}   /* room for the label beside the card */
+
+/* the game: the characters themselves, big on the table, saying their lines (the pizzas step away) */
+html:root body.hosting #stage>section,html:root body.hosting .servelayer,html:root body.hosting #hand{opacity:0!important;pointer-events:none!important;transition:opacity .35s}
+html:root body.hosting #done{display:none!important}
+html:root body .hostscene{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;gap:4%;padding:0 4% 1.5%;pointer-events:none;opacity:0;transition:opacity .4s}
+html:root body .hostscene.in{opacity:1}
+html:root body .hostscene .host{margin:0;height:min(80%,620px);display:flex;align-items:flex-end;transform-origin:50% 100%;transition:transform .35s,filter .35s}
+html:root body .hostscene .host img{height:100%;width:auto;filter:drop-shadow(0 16px 20px rgba(60,30,0,.35));animation:hostIn .6s cubic-bezier(.3,1.4,.5,1) both}
+html:root body .hostscene .host+.host img{animation-delay:.15s}
+html:root body .hostscene.n2 .host:not(.talk){transform:scale(.93);filter:saturate(.85) brightness(.97)}
+html:root body .hostscene .host.talk{animation:hostTalk 1s ease-in-out infinite}
+@keyframes hostIn{from{opacity:0;transform:translateY(12%) scale(.85)}to{opacity:1;transform:none}}
+@keyframes hostTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2%) scale(1.02,.99)}}
+html.portrait:root body .hostscene .host{height:min(52%,420px)}
+@media (prefers-reduced-motion:reduce){html:root body .hostscene .host.talk{animation:none}}
+html.portrait:root body .tut .lf .lcall{font-size:.6em}
+html.portrait:root body .tut .learn.denom #lDc,html.portrait:root body .tut .learn.numer #lHw{padding-right:150px}
+
+/* ===================================================================== */
+/* REVIEW 7                                                              */
+/* ===================================================================== */
+/* no star trail (the progress stars beside the order) */
+html:root body #trail,html:root body .trail,html:root body .trail:not(:empty){display:none!important}
+
+/* the order receipt is the paper order ticket from the lesson's order rail: brown "ORDER #n" header, lined paper,
+   a round face, the name, the fraction tile, "of a pizza", a torn zigzag bottom and a gold clip on top */
+html:root body #slip.rcpt.ocard.otkt{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;
+  rotate:-1.5deg;filter:drop-shadow(0 8px 9px rgba(90,45,10,.28));padding-top:10px}
+html:root body #slip.otkt .oclip{position:absolute;left:50%;top:-2px;translate:-50% 0;z-index:3;width:24%;height:24px;border-radius:5px 5px 3px 3px;
+  background:linear-gradient(180deg,#F3D27A,#C9932C);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 2px 3px rgba(80,40,10,.4)}
+html:root body #slip.otkt .otk{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;border-radius:6px 6px 0 0;
+  background:#FFFDF6 repeating-linear-gradient(180deg,transparent 0 17px,rgba(200,170,120,.2) 17px 18px);padding-bottom:12px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),93.75% 100%,87.5% calc(100% - 9px),81.25% 100%,75% calc(100% - 9px),68.75% 100%,62.5% calc(100% - 9px),56.25% 100%,50% calc(100% - 9px),43.75% 100%,37.5% calc(100% - 9px),31.25% 100%,25% calc(100% - 9px),18.75% 100%,12.5% calc(100% - 9px),6.25% 100%,0 calc(100% - 9px))}
+html:root body #slip.otkt .oc-top{background:linear-gradient(#B8601F,#9A4A14)!important;color:#FFF6E6!important;font-size:max(15px,11cqw)!important;letter-spacing:.1em!important;padding:3.4cqw 0 2.8cqw!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+html:root body #slip.otkt .oc-top b{color:#FFD58A}
+html:root body #slip.otkt .oc-body{background:none!important;margin:0!important;border-radius:0!important;gap:3.4cqw!important;padding:6cqw 0 5cqw!important;justify-content:flex-start!important}
+html:root body #slip.otkt .oc-ava{width:56cqw!important;background:radial-gradient(circle at 50% 40%,#E9F7D9,#BFE3A0)!important;box-shadow:0 0 0 1.6cqw #FFFFFF,0 1.5cqw 3cqw rgba(60,30,10,.25)!important;align-items:stretch!important}
+html:root body #slip.otkt .oc-ava img{width:100%!important;height:100%!important;object-fit:cover;margin:0!important;filter:none!important}
+html:root body #slip.otkt .oc-ava.duo img{width:50%!important;margin:0!important}
+html:root body #slip.otkt .oc-name{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;font-size:max(17px,11.5cqw)!important;line-height:1.05!important;color:#3E2210!important}
+html:root body #slip.otkt .oc-of{font-size:max(15px,10cqw)!important;color:#7A4A20!important;line-height:1!important}
+/* phones: the ticket stays one short row (face, name, fraction) over the pizza */
+html.portrait:root body #slip.rcpt.ocard.otkt{rotate:0deg;padding-top:6px}
+html.portrait:root body #slip.otkt .oclip{height:14px;top:-1px}
+html.portrait:root body #slip.otkt .otk{flex-direction:row;align-items:center;padding:0 0 8px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),95% 100%,90% calc(100% - 6px),85% 100%,80% calc(100% - 6px),75% 100%,70% calc(100% - 6px),65% 100%,60% calc(100% - 6px),55% 100%,50% calc(100% - 6px),45% 100%,40% calc(100% - 6px),35% 100%,30% calc(100% - 6px),25% 100%,20% calc(100% - 6px),15% 100%,10% calc(100% - 6px),5% 100%,0 calc(100% - 6px))}
+html.portrait:root body #slip.otkt .oc-body{padding:var(--sp-1) var(--sp-2)!important;gap:var(--sp-2)!important}
+html.portrait:root body #slip.otkt .oc-ava{width:52px!important;height:52px!important;box-shadow:0 0 0 3px #FFFFFF,0 2px 5px rgba(60,30,10,.25)!important}
+html.portrait:root body #slip.otkt .oc-ava img{height:100%!important}
+html.portrait:root body #slip.otkt .oc-name{font-size:var(--fs-2)!important}
+html:root body #slip.otkt .oc-fr{min-width:60%!important}
+html.portrait:root body #slip.otkt .oc-fr{min-width:0!important}
+
+/* ===================================================================== */
+/* REVIEW 8                                                              */
+/* ===================================================================== */
+/* the order receipt stands straight */
+html:root body #slip.rcpt.ocard.otkt{rotate:0deg!important}
+
+/* the topping bowls: the picked one is not lifted or grown (it ran into the name above it). It sits on a warm glow, gives a
+   little happy bounce, and its own name turns into a green pill with the tick; the other bowls stay clear, only a touch softer */
+html:root body #slots .katori.sel{transform:none!important;scale:1!important;isolation:isolate}
+html.portrait:root body #slots>.katori.sel{transform:none!important}
+html:root body #slots .katori.sel::before{content:""!important;position:absolute;inset:-4% -6% -8%!important;border:0!important;border-radius:50%!important;z-index:-1!important;
+  background:radial-gradient(closest-side,rgba(255,214,90,.95),rgba(255,200,61,.55) 55%,rgba(255,200,61,0) 100%)!important;box-shadow:none!important;animation:bowlGlow 1.6s ease-in-out infinite}
+html:root body #slots .katori.sel::after{content:none!important;display:none!important}
+html:root body #slots .katori.sel img{filter:drop-shadow(0 6px 5px rgba(90,45,10,.35))!important;animation:bowlHop .5s cubic-bezier(.3,1.6,.5,1)}
+
+html:root body #slots:has(.katori.sel) .katori:not(.sel){opacity:.8!important;filter:saturate(.85)!important}
+html:root body #slots:has(.katori.sel) .katori:not(.sel)+.bowl-label{opacity:1!important}
+/* review 9: the topping names are small, plain labels (never highlighted) */
+html:root body #slots .bowl-label{font-size:clamp(11px,calc(1.02*var(--vw)),14px)!important;padding:1px 9px!important;border-width:1.5px!important;box-shadow:none!important;
+  background:rgba(255,250,238,.92)!important;color:#5A3A1E!important;opacity:1!important}
+@keyframes bowlGlow{0%,100%{opacity:.75;scale:.96}50%{opacity:1;scale:1.04}}
+@keyframes bowlHop{0%{translate:0 0}40%{translate:0 -10px}100%{translate:0 0}}
+@media (prefers-reduced-motion:reduce){html:root body #slots .katori.sel::before,html:root body #slots .katori.sel img{animation:none!important}}
+
+/* the spotlight for a new thing to do in a tutorial question (focus.js DSSpot.fun). Review 9: a stage spotlight —
+   the table dims, a warm pool of light rests on the thing to use (it breathes a little, drawn by focus.js), and a small
+   white speech tag says what to do. No ring, no stripes, no stars. */
+.dsVeil.fun{background:rgba(30,16,5,.5)}
+.dsFun{position:fixed;z-index:118;pointer-events:none;opacity:0;transition:opacity .4s ease}
+.dsFun.on{opacity:1}
+.dsFun.off{opacity:0;transition:opacity .3s ease}
+.dsFun .fr{position:absolute;inset:-28%;border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,rgba(255,226,150,.30),rgba(255,214,120,.16) 55%,rgba(255,214,120,0) 100%);animation:funWarm 2s ease-in-out infinite}
+.dsFun .st{display:none}
+.dsFun .ftag{position:absolute;left:50%;bottom:calc(100% + 14px);translate:-50% 0;white-space:nowrap;padding:7px 16px 8px;border-radius:14px;
+  background:#FFFDF6;color:#3E2210;font:800 clamp(15px,calc(2.1*var(--vh,7.2px)),20px)/1 var(--font-display,"Baloo 2",sans-serif);
+  box-shadow:0 0 0 2px #F2C14E,0 6px 14px rgba(0,0,0,.3);opacity:0;animation:funTagIn .45s cubic-bezier(.3,1.5,.5,1) .25s forwards}
+.dsFun .ftag::after{content:"";position:absolute;left:50%;top:100%;translate:-50% 0;width:12px;height:12px;margin-top:-6px;rotate:45deg;
+  background:#FFFDF6;box-shadow:2px 2px 0 0 #F2C14E;border-radius:0 0 3px 0}
+.dsFun.below .ftag{bottom:auto;top:calc(100% + 14px)}
+.dsFun.below .ftag::after{top:auto;bottom:100%;margin:0 0 -6px;box-shadow:-2px -2px 0 0 #F2C14E;border-radius:3px 0 0 0}
+@keyframes funWarm{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes funTagIn{from{opacity:0;translate:-50% 8px;scale:.85}to{opacity:1;translate:-50% 0;scale:1}}
+@media (prefers-reduced-motion:reduce){.dsFun .fr{animation:none!important}.dsFun .ftag{animation:none!important;opacity:1}}
+
+/* review 9: the order ticket is smaller, in balance with the pizza */
+html:root body #slip.rcpt.ocard.otkt{width:min(100%,168px,calc((calc(100*var(--vh)) - 270px) * .34))!important}
+html:root body #slip.otkt .oc-ava{width:50cqw!important}
+html:root body #slip.otkt .oc-body{gap:2.6cqw!important;padding:5cqw 0 4cqw!important}
+html:root body #slip.otkt .oc-top{font-size:max(13px,10cqw)!important}
+html:root body #slip.otkt .oc-name{font-size:max(15px,11cqw)!important}
+html:root body #slip.otkt .oc-of{font-size:max(13px,9cqw)!important}
+html:root body #slip.otkt .rc-frac{font-size:max(26px,20cqw)!important}
+html.portrait:root body #slip.otkt .rc-frac{font-size:var(--fs-3)!important}
+html:root body #slip.otkt .oc-of{margin-top:1.5cqw}
+html:root body #slip.otkt .oc-top{font-size:max(14px,10cqw)!important}
+html.portrait:root body #slip.rcpt.ocard.otkt{width:max-content!important}
+
+/* ===================================================================== */
+/* REVIEW 10                                                             */
+/* ===================================================================== */
+/* the stage spotlight, a little richer: the pool of light has a soft golden rim, a gleam of light travels slowly round
+   that rim, and the speech tag floats gently. Same idea, no rings or stripes. */
+.dsFun .fr{inset:-44px!important;mix-blend-mode:screen;animation:funWarm 2.6s ease-in-out infinite;
+  background:radial-gradient(closest-side,rgba(255,232,165,.34) 0,rgba(255,218,130,.16) 45%,rgba(255,214,120,.04) 58%,rgba(255,206,96,.42) 64%,rgba(255,206,96,.10) 72%,rgba(255,206,96,0) 80%)!important}
+.dsFun .fr::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(255,244,200,0) 0 290deg,rgba(255,244,200,.85) 330deg,rgba(255,244,200,0) 360deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 57%,#000 62%,#000 67%,transparent 73%);mask:radial-gradient(closest-side,transparent 57%,#000 62%,#000 67%,transparent 73%);
+  animation:funGleam 3.4s linear infinite}
+.dsFun .ftag{animation:funTagIn .45s cubic-bezier(.3,1.5,.5,1) .25s forwards,funFloat 2.2s ease-in-out .8s infinite!important;
+  background:linear-gradient(#FFFFFF,#FFF4DC)!important;box-shadow:0 0 0 2px #F2C14E,0 0 16px rgba(255,210,100,.55),0 6px 14px rgba(0,0,0,.28)!important}
+.dsFun .ftag::before{content:"✨";margin-right:6px;font-size:.9em}
+@keyframes funGleam{to{rotate:360deg}}
+@keyframes funFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.dsFun .fr::after{animation:none!important;opacity:0}}
+
+/* the picked topping stands out: its bowl has a bright gold-and-white outline and a big warm glow, a green tick sits on its
+   right rim, and the other bowls fade back (the names stay plain and fully clear) */
+html:root body #slots .katori.sel::before{inset:-12% -14% -16%!important;background:radial-gradient(closest-side,rgba(255,214,90,1),rgba(255,190,50,.8) 55%,rgba(255,190,50,0) 100%)!important}
+html:root body #slots .katori.sel img{filter:drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 3px #FFB300) drop-shadow(0 0 12px rgba(255,170,0,.9))!important}
+html:root body #slots .katori.sel::after{content:"✓"!important;display:grid!important;place-items:center;position:absolute;right:-4%;top:34%;width:28%;aspect-ratio:1;border-radius:50%;
+  background:#2E8B3A!important;color:#FFFFFF!important;font:900 clamp(13px,calc(2.2*var(--vh)),22px)/1 system-ui,sans-serif;box-shadow:0 0 0 3px #FFFFFF,0 3px 6px rgba(0,0,0,.3)!important;z-index:3;pointer-events:none;
+  animation:tickPop .4s cubic-bezier(.3,1.7,.5,1)}
+html:root body #slots:has(.katori.sel) .katori:not(.sel){opacity:.5!important;filter:grayscale(.45)!important}
+@keyframes tickPop{from{scale:0}to{scale:1}}
+.dsFun .fr{background:radial-gradient(closest-side,rgba(255,232,165,.34) 0,rgba(255,218,130,.16) 45%,rgba(255,214,120,.05) 57%,rgba(255,206,96,.62) 64%,rgba(255,206,96,.16) 71%,rgba(255,206,96,0) 79%)!important}
+
+/* ===================================================================== */
+/* REVIEW 10b                                                            */
+/* ===================================================================== */
+/* no speaker (read it again) button on the instruction panel */
+html:root body .dsSay{display:none!important}
+/* the topping names: a little bigger on phones */
+html.portrait:root body #slots .bowl-label{font-size:13px!important;padding:2px 8px!important}
+/* no green tick on the picked topping (its glow and outline show the choice) */
+html:root body #slots .katori.sel::after{content:none!important;display:none!important}
+/* the lesson's "Served 3/8" and "Left 5/8": a little higher up, clear of the board's bottom edge */
+html:root body .tut .learn .lleft{translate:-50% calc(-1 * clamp(18px,calc(3.6*var(--vh)),34px))!important}
+/* "What are 4/5 and 3/8?": Billu peeks up from the bottom middle of the board, only his top half showing */
+html:root body .tut .learn .lchar.lpuzz{--H:min(calc(60*var(--vh)),460px);left:50%!important;right:auto!important;translate:-50% 0!important;bottom:0!important;top:auto!important;
+  width:auto!important;height:calc(var(--H) * .5)!important;zoom:1!important;clip-path:inset(-60% -40% 0 -40%);animation:lPeek .6s cubic-bezier(.3,1.3,.5,1) both!important}
+html:root body .tut .learn .lchar.lpuzz img{height:var(--H)!important;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))!important}
+html.portrait:root body .tut .learn .lchar.lpuzz{--H:min(calc(34*var(--vh)),280px)}
+@keyframes lPeek{from{transform:translateY(100%)}to{transform:none}}
+/* the full-screen characters: no instruction panel; the line is said in a speech bubble beside the speaker */
+html:root body.hosting #app>.card{opacity:0!important;pointer-events:none!important;transition:opacity .3s}
+html:root body .hostscene .host{position:relative}
+html:root body .hostscene .hbub{position:absolute;top:4%;z-index:2;width:max-content;max-width:min(380px,34vw);padding:14px 20px 16px;border-radius:22px;
+  background:#FFFDF6;border:3px solid #5A3A1E;box-shadow:0 6px 0 rgba(90,58,30,.25),0 10px 22px rgba(60,30,0,.25);
+  font:700 clamp(17px,calc(2.6*var(--vh,7.2px)),26px)/1.25 var(--font-display,"Baloo 2",sans-serif);color:#3E2210;text-align:left;
+  opacity:0;scale:.6;transition:opacity .25s ease,scale .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+html:root body .hostscene .host[data-side="r"] .hbub{left:72%;transform-origin:0 100%}
+html:root body .hostscene .host[data-side="l"] .hbub{right:72%;transform-origin:100% 100%}
+html:root body .hostscene .host.talk .hbub.on{opacity:1;scale:1}
+html:root body .hostscene .host:not(.talk) .hbub{opacity:0!important}
+html:root body .hostscene .hbub::after{content:"";position:absolute;bottom:-15px;width:24px;height:24px;background:#FFFDF6;border:3px solid #5A3A1E;border-top:0;border-left:0;rotate:45deg;
+  clip-path:polygon(100% 0,100% 100%,0 100%)}
+html:root body .hostscene .host[data-side="r"] .hbub::after{left:26px;rotate:135deg}
+html:root body .hostscene .host[data-side="l"] .hbub::after{right:26px}
+html.portrait:root body .hostscene .hbub{top:auto;bottom:100%;margin-bottom:18px;left:50%!important;right:auto!important;translate:-50% 0;max-width:80vw;transform-origin:50% 100%}
+html.portrait:root body .hostscene .host[data-side] .hbub::after{left:50%;right:auto;translate:-50% 0;rotate:45deg}
+html:root body .hostscene .host.talk{z-index:3}
+html:root body .hostscene .hbub{font-size:clamp(18px,calc(3*var(--vh,7.2px)),28px)}
+/* two characters: a little smaller, each bubble right above its speaker's head, the tail pointing down at them */
+html:root body .hostscene.n2 .host{height:min(68%,540px)}
+html:root body .hostscene.n2 .hbub{top:auto;bottom:100%;margin-bottom:20px;left:50%!important;right:auto!important;translate:-50% 0;transform-origin:50% 100%;max-width:min(420px,40vw)}
+html:root body .hostscene.n2 .host[data-side] .hbub::after{left:50%;right:auto;translate:-50% 0;rotate:45deg}
+html:root body .tut .learn .lleft{translate:-50% calc(-1 * clamp(30px,calc(6.4*var(--vh)),58px))!important}
+html.portrait:root body .tut .learn .lchar.lpuzz{--H:min(calc(40*var(--vh)),300px);width:auto!important;height:calc(var(--H) * .5)!important;left:50%!important;right:auto!important;bottom:0!important;top:auto!important;zoom:1!important;translate:-50% 0!important}

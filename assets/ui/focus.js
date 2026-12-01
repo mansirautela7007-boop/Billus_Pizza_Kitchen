@@ -51,7 +51,39 @@ function makeSpot(dimByDefault,withHand){
   return {show,hide,next,get on(){ return els.length>0; }};
 }
 const cue=makeSpot(true), hand=makeSpot(false,true);
-window.DSSpot={cue,hand};
+/* review 8: the FUN spotlight, for a NEW interaction in a tutorial question. A soft dim with a hole, a spinning candy-striped
+   ring that pops in, twinkling stars round it and a bouncing tag ("Pick a topping!"). It follows its target, never blocks a tap,
+   and goes when until() says the step is done, when the time is up, or when show()/stop() is called again.
+   DSSpot.fun.show(elOrList,{tag,ms,until,dim}) / DSSpot.fun.stop() */
+const fun=(()=>{ let cur=null;
+  function stop(){ const c=cur; if(!c) return; cur=null; cancelAnimationFrame(c.raf);
+    c.nodes.forEach(n=>{ n.classList.remove("on"); n.classList.add("off"); setTimeout(()=>n.remove(),400); });
+    if(veil._owner===c.tok){ veil.classList.remove("on","fun"); veil._owner=null; } }
+  function show(list,{ms=7000,tag="",until=null,dim=true}={}){
+    stop(); const els=(Array.isArray(list)?list:[list]).filter(Boolean); if(!els.length) return;
+    const tok=Math.random(), t0=performance.now();
+    const nodes=els.map((el,k)=>{ const d=document.createElement("div"); d.className="dsFun"; d.setAttribute("aria-hidden","true");
+      d.innerHTML=`<i class="fr"></i>${tag&&k===0?`<span class="ftag">${tag}</span>`:""}`;
+      document.body.appendChild(d); return d; });
+    const c=cur={nodes,tok,raf:0}; requestAnimationFrame(()=>{ if(cur===c) nodes.forEach(n=>n.classList.add("on")); });
+    (function place(){ if(cur!==c) return;
+      if(ms&&performance.now()-t0>ms||paused()||(until&&(()=>{ try{ return until(); }catch(e){ return true; } })())){ stop(); return; }
+      const holes=[];
+      els.forEach((el,k)=>{ const n=nodes[k]; if(!el.isConnected||!el.getClientRects().length){ n.style.visibility="hidden"; return; } n.style.visibility="";
+        let r=rectOf(el); if(!r.width) return; if(el.id==="slots"){ const L=[...el.querySelectorAll(".bowl-label")].map(x=>x.getBoundingClientRect()).filter(x=>x.width);   // the bowls' names are inside the ring too
+          if(L.length){ const l=Math.min(r.left,...L.map(x=>x.left)), t=Math.min(r.top,...L.map(x=>x.top)), R=Math.max(r.left+r.width,...L.map(x=>x.right)), B=Math.max(r.top+r.height,...L.map(x=>x.bottom)); r={left:l,top:t,width:R-l,height:B-t}; } }
+        const pad=Math.max(10,Math.min(20,Math.min(r.width,r.height)*.1));
+        n.style.left=(r.left-pad)+"px"; n.style.top=(r.top-pad)+"px"; n.style.width=(r.width+2*pad)+"px"; n.style.height=(r.height+2*pad)+"px";
+        n.style.borderRadius=Math.min(r.width,r.height)/2+pad+"px"; n.classList.toggle("below",r.top<70);
+        const br=1+.035*Math.sin(performance.now()/420); if(n.firstChild) n.firstChild.style.scale=br.toFixed(4);   // the light's rim breathes with the pool
+        if(dim){ const rx=(r.width/2+pad+44)*br, ry=(r.height/2+pad+44)*br;   // review 9: a soft pool of light that breathes
+          holes.push(`radial-gradient(${rx.toFixed(0)}px ${ry.toFixed(0)}px at ${(r.left+r.width/2).toFixed(0)}px ${(r.top+r.height/2).toFixed(0)}px,transparent 0 64%,#000 100%)`); } });
+      if(dim&&holes.length){ const card=[...document.querySelectorAll("#app>.card,.tut .talk")].find(e=>e.getClientRects().length);   // the instruction banner stays bright
+        if(card&&card.getClientRects().length){ const y=card.getBoundingClientRect().bottom+10; holes.push(`linear-gradient(to bottom,transparent 0 ${y.toFixed(0)}px,#000 ${(y+36).toFixed(0)}px)`); }
+        veil.style.setProperty("--holes",holes.join(",")); veil.classList.add("on","fun"); veil._owner=tok; }
+      c.raf=requestAnimationFrame(place); })(); }
+  return {show,stop,get on(){ return !!cur; }}; })();
+window.DSSpot={cue,hand,fun};
 /* any tap clears the dim (the child has seen it); the hand's ring stays while the hand does */
 document.addEventListener("pointerdown",()=>{ if(cue.on) cue.hide(); },true);
 
@@ -89,9 +121,15 @@ if(PAGE==="l2"){
     document.addEventListener("pointerdown",e=>{ if(e.target instanceof Element&&e.target.closest("#guide,.dsSay,#say,#app>.card")) replayUntil=performance.now()+900; },true);
     const key=t=>String(t||"").replace(/<[^>]+>/g," ").toLowerCase().replace(/[^a-z0-9\/]+/g," ").trim();   // "⭐" and punctuation don't make a line new
     let q=null;   // lines said in the same instant: only the last one is voiced (no clipped half-line before it)
+    /* review 6: "heard" belongs to one question: a new order, a restart or a jump to another section starts it afresh
+       (going to a section used to leave its lines silent). A repeat that is not voiced leaves the line still talking alone
+       (it used to stop it, which cut lines off mid-sentence). */
+    let scope="";
+    const here=()=>{ try{ return PAGE==="l1"?(S.tut?"t:"+(S.tut.cust||""):S.lv+":"+S.i):String(S.i)+":"+(S.phase||""); }catch(e){ return ""; } };
+    ["loadOrder","startLevel","jumpTo"].forEach(n=>{ const f=window[n]; if(typeof f==="function") window[n]=function(...a){ heard.clear(); return f.apply(this,a); }; });
     window.speak=function(text,...a){
-      const replay=performance.now()<=replayUntil, k=key(text);
-      if(inGame()&&!replay&&k&&heard.has(k)){ q=null; try{ if(typeof VOICE==="object"&&VOICE.stop) VOICE.stop(); speechSynthesis.cancel(); }catch(e){} return; }
+      const replay=performance.now()<=replayUntil, k=key(text), sc=here(); if(sc!==scope){ scope=sc; heard.clear(); }
+      if(inGame()&&!replay&&k&&heard.has(k)){ q=null; return; }
       const job={ctx:this,text,a,k,game:inGame()&&!replay}; q=job;
       Promise.resolve().then(()=>{ if(q!==job) return; q=null; if(job.game&&job.k) heard.add(job.k); s0.call(job.ctx,job.text,...job.a); }); }; } }
 })();
