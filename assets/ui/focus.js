@@ -132,4 +132,24 @@ if(PAGE==="l2"){
       if(inGame()&&!replay&&k&&heard.has(k)){ q=null; return; }
       const job={ctx:this,text,a,k,game:inGame()&&!replay}; q=job;
       Promise.resolve().then(()=>{ if(q!==job) return; q=null; if(job.game&&job.k) heard.add(job.k); s0.call(job.ctx,job.text,...job.a); }); }; } }
+
+/* =====================================================================================
+   3. REVIEW 10: a voice line is never cut off mid-sentence by the next one. A new line that comes while a clip is still
+      playing waits for it to finish (only the newest waiting line is kept), unless the clip still has a long way to go.
+      Stopping the voice on purpose (Skip, NEXT, leaving a screen) still stops it at once and drops the waiting line.
+   ===================================================================================== */
+try{ if(typeof VOICE==="object"&&VOICE&&VOICE.el&&!VOICE._q){ const V=VOICE, el=V.el, p0=V.play, s0=V.stop, b0=V.busy; let have=null, pend=null;
+  V._q=true;
+  fetch("assets/vo/manifest.json",{cache:"no-cache"}).then(r=>r.ok?r.json():{}).then(m=>{ have=new Map(Object.entries(m||{})); }).catch(()=>{});
+  const talking=()=>!!el.src&&!el.paused&&!el.ended;
+  const left=()=>{ const d=el.duration; return isFinite(d)&&d>0?d-el.currentTime:0; };
+  el.addEventListener("ended",()=>{ const j=pend; pend=null; if(j) p0.call(V,j.w,j.t,j.done,j.keep); });
+  el.addEventListener("pause",()=>{ if(!el._held&&!el.ended) pend=null; });   // stopped on purpose (not the game's Pause): the waiting line goes too
+  V.play=function(w,t,done,keep){
+    const k=V.key(w,t);
+    if(!keep&&talking()&&left()<7&&have&&have.has(k)&&!el.src.endsWith("/"+have.get(k))){
+      pend={w,t,done,keep}; return true; }   // it will be said as soon as the current line ends
+    pend=null; return p0.call(V,w,t,done,keep); };
+  V.stop=function(...a){ pend=null; return s0.apply(V,a); };
+  V.busy=()=>!!pend||b0(); } }catch(e){}
 })();

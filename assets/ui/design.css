@@ -778,3 +778,39 @@ html:root body .hostscene.n2 .hbub{top:auto;bottom:100%;margin-bottom:20px;left:
 html:root body .hostscene.n2 .host[data-side] .hbub::after{left:50%;right:auto;translate:-50% 0;rotate:45deg}
 html:root body .tut .learn .lleft{translate:-50% calc(-1 * clamp(30px,calc(6.4*var(--vh)),58px))!important}
 html.portrait:root body .tut .learn .lchar.lpuzz{--H:min(calc(40*var(--vh)),300px);width:auto!important;height:calc(var(--H) * .5)!important;left:50%!important;right:auto!important;bottom:0!important;top:auto!important;zoom:1!important;translate:-50% 0!important}
+
+/* ===================================================================== */
+/* REVIEW 11                                                             */
+/* ===================================================================== */
+/* the other topping bowls are never dimmed (it looked as if they could not be used); the picked one just glows */
+html:root body #slots:has(.katori.sel) .katori:not(.sel){opacity:1!important;filter:none!important}
+/* no gold clip on the order ticket (it covered "ORDER #n") */
+html:root body #slip.otkt .oclip{display:none!important}
+html:root body #slip.rcpt.ocard.otkt{padding-top:0!important}
+/* the lesson's "two halves make one whole" and "they are fractions too" rows sit in the middle of the board (not at the top) */
+html:not(.portrait):root body .tut .learn.halves,html:not(.portrait):root body .tut .learn.pzcards{flex-wrap:wrap!important;align-content:center!important;margin-top:0!important}
+html:not(.portrait):root body .tut .learn.pzcards{flex-wrap:nowrap!important;align-items:center!important}
+
+/* ===================================================================== */
+/* REVIEW 12                                                             */
+/* ===================================================================== */
+/* the white plate now stands on the right, so it slides in from the right */
+html:root body .servelayer figure.a>img{animation:plateInR .8s cubic-bezier(.25,1.15,.45,1) both!important}
+@keyframes plateInR{from{transform:translateX(60vw) rotate(25deg);opacity:1}}
+
+/* the speech bubble's notch: a clean pointed tail with the bubble's own outline on its two outer sides
+   (a square turned 45°, outlined on two sides; its inner half covers the bubble's border so the join is seamless) */
+html:root body .hostscene .hbub::after{content:"";position:absolute;width:20px;height:20px;background:#FFFDF6;border:3px solid #5A3A1E;rotate:45deg;translate:none;
+  top:auto;right:auto;left:auto;bottom:auto;clip-path:none}
+/* beside the speaker, on her left: the tail on the bubble's left edge, low down, pointing at her */
+html:root body .hostscene .host[data-side="r"] .hbub::after{left:-13px;bottom:20px;border-top:0;border-right:0;clip-path:polygon(0 0,0 100%,100% 100%)}
+/* beside the speaker, on his right: the tail on the right edge, pointing at him */
+html:root body .hostscene .host[data-side="l"] .hbub::after{right:-13px;bottom:20px;border-bottom:0;border-left:0;clip-path:polygon(0 0,100% 0,100% 100%)}
+/* above the speaker (two characters, and on phones): the tail under the bubble's middle, pointing down */
+html:root body .hostscene.n2 .host[data-side] .hbub::after,html.portrait:root body .hostscene .host[data-side] .hbub::after{left:50%;right:auto;bottom:-13px;margin-left:-10px;
+  border-top:0;border-left:0;border-bottom:3px solid #5A3A1E;border-right:3px solid #5A3A1E;clip-path:polygon(100% 0,100% 100%,0 100%)}
+html:root body .hostscene .host[data-side] .hbub::after,html:root body .hostscene.n2 .host[data-side] .hbub::after,html.portrait:root body .hostscene .host[data-side] .hbub::after{rotate:45deg!important;translate:none!important}
+html:root body .hostscene .hbub::after{width:26px!important;height:26px!important}
+html:root body .hostscene .host[data-side="r"] .hbub::after{left:-16px!important;bottom:18px!important}
+html:root body .hostscene .host[data-side="l"] .hbub::after{right:-16px!important;bottom:18px!important}
+html:root body .hostscene.n2 .host[data-side] .hbub::after,html.portrait:root body .hostscene .host[data-side] .hbub::after{bottom:-16px!important;margin-left:-13px!important}

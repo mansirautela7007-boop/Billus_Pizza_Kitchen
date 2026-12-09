@@ -5,13 +5,21 @@
 window.KSFX=(()=>{
   const NAMES=["tap","pick","plop","unplop","cut","press","tick","correct","chimes","cheer","wrong","oops","whoosh","swish",
     "chomp","munch","nibble","drumroll","fanfare","levelup","bell","splat","star","sparkle","giggle","applause","bonus"];
-  const VOL={tap:.45,pick:.5,plop:.55,unplop:.45,cut:.6,press:.6,tick:.45,correct:.55,chimes:.4,cheer:.42,wrong:.45,oops:.45,
+  const VOL={tap:.45,pick:.5,plop:.55,unplop:.45,cut:.5,press:.6,tick:.45,correct:.55,chimes:.4,cheer:.42,wrong:.45,oops:.45,
     whoosh:.35,swish:.35,chomp:.6,munch:.6,nibble:.55,drumroll:.5,fanfare:.5,levelup:.5,bell:.5,splat:.5,star:.45,sparkle:.35,
     giggle:.45,applause:.4,bonus:.45};
   let ctx=null, out=null; const buf={}, loading={}, live=new Set(); let master=1;
   const AC=window.AudioContext||window.webkitAudioContext;
   function ac(){ if(!ctx&&AC){ try{ ctx=new AC(); out=ctx.createGain(); out.gain.value=1; out.connect(ctx.destination); }catch(e){ ctx=null; } } return ctx; }
-  function load(n){ if(buf[n]||loading[n]||!ac()) return loading[n];
+  /* review 10: the pizza cutter is a soft rolling "zzip" made here (the recorded cut sounded like a thud): filtered noise that
+     sweeps down, with a light ripple like a wheel rolling over the crust */
+  function synthCut(){ const sr=ctx.sampleRate, n=Math.round(sr*.34), b=ctx.createBuffer(1,n,sr), d=b.getChannelData(0); let y=0, y2=0;
+    for(let i=0;i<n;i++){ const t=i/sr, k=i/n, env=Math.min(1,t/.012)*Math.pow(1-k,1.6), a=.42-.3*k;
+      y+=a*((Math.random()*2-1)-y); y2+=.5*(y-y2); const crisp=y-y2;   // a soft band of noise, lower as it goes
+      d[i]=(y*.55+crisp*.9)*env*(.72+.28*Math.sin(2*Math.PI*42*t)); }
+    return b; }
+  function load(n){ if(n==="cut"&&!buf.cut&&ac()){ buf.cut=synthCut(); return Promise.resolve(buf.cut); }
+    if(buf[n]||loading[n]||!ac()) return loading[n];
     loading[n]=fetch("assets/sfx/"+n+".m4a").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>{ const p=ctx.decodeAudioData(b,ok,no); if(p&&p.then) p.then(ok,no); }))
       .then(b=>{ buf[n]=b; return b; }).catch(()=>{ loading[n]=null; });
     return loading[n]; }

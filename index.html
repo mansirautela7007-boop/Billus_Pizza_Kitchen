@@ -21,7 +21,7 @@ body{margin:0;font:14px system-ui,-apple-system,sans-serif}
 img{max-width:100%}
 [hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="assets/ui/tokens.css?v=ds28">
+<link rel="stylesheet" href="assets/ui/tokens.css?v=ds33">
 </head>
 <body>
 <script>
@@ -52,7 +52,7 @@ img{max-width:100%}
 })();
 </script>
 <style>html.away *,html.away *::before,html.away *::after{animation-play-state:paused!important}</style>
-<script src="assets/sfx/sfx.js"></script>
+<script src="assets/sfx/sfx.js?v=ds33"></script>
 <script>
 /* Fit to any screen: the whole page is drawn at the size the game is laid out for (1180 x 680, or wider) and scaled to fit (smaller screens shrink it, big screens enlarge it); was: below the size the game is laid out for (1180 x 680), the whole page is drawn at that
    size and shrunk to fit (CSS zoom). Every measurement the game reads (window size, element boxes, pointer
@@ -2140,6 +2140,7 @@ function pointAt(el){ let h=document.getElementById("phand"); if(!el){ if(h) h.r
 let LOCK=null, MLOCK=null;
 ["pointerdown","mousedown","touchstart","click"].forEach(t=>document.addEventListener(t,e=>{
   const L=(LOCK&&LOCK.isConnected)?LOCK:(MLOCK&&MLOCK.isConnected)?MLOCK:null; if(!L) return;
+  if(typeof S==="object"&&S.tut&&S.tut.tut) return;   // review 11: Tutorial 1.2 guides but never restricts: any cutter, topping or slice can be tapped
   const tg=e.target; if(!(tg instanceof Element)) return;
   if(L.contains(tg)||tg.closest("#home,#qa,.qa,.qabtn,.qap,.qaveil,#jump,header.top,.skip,#sSkip,#tutSkip,#pctl,#bgmBtn")) return;
   if(typeof S==="object"&&S.phase==="top"&&tg.closest("#slots .katori")&&(S.tut&&(S.tut.guided||S.tut.tut))) return;   // review 2: in the tutorial any topping can be picked or dragged
@@ -2232,6 +2233,18 @@ async function guidedOrder(o,gen){
     funSteps([{els:()=>[$("slots")],tag:"Pick a topping!",done:()=>!!S.topping},
       {els:()=>[PZ],tag:`Tap ${o.n} ${pieceName(o).toLowerCase()}!`,done:()=>S.covered.size>=o.n},
       {els:()=>[$("done")],tag:"Tap CHECK!",done:()=>S.phase!=="top"}],alive); }
+  // review 11: the tutorial itself shows that a topping can be taken off again: after the first topped slice, the hand points
+  // at it and Noori asks the child to tap it again; once it is off, the order carries on
+  (async()=>{ const on=()=>live(gen)&&S.phase==="top";
+    while(on()&&S.covered.size<1) await sleep(150); if(!on()) return;
+    const i=[...S.covered.keys()][0], hit=partEl(i)&&partEl(i).querySelector(".hit"); if(!hit) return;
+    try{ taught=true; }catch(e){}
+    if(window.DSSpot&&DSSpot.fun) DSSpot.fun.stop();
+    guide(()=>on()&&S.covered.has(i)?hit:null);
+    await sayW("Changed your mind? Tap a topped slice again to take its topping off. Try it!","","noori",gen); if(!on()) return;
+    const t0=performance.now(); while(on()&&S.covered.has(i)&&performance.now()-t0<15000) await sleep(150); if(!on()) return;
+    stopGuide(); await sayW(`That's how you take a topping off! Now top ${o.n} slices.`,"good","noori",gen); if(!on()) return;
+    showSlices(o.n,true); })();
 }
 /* review 7: the topping instructions are said on a level's first two orders only, once each; after that the order is enough */
 const tellTop=()=>S.i<2;
@@ -2509,7 +2522,7 @@ async function serve(){
     await plateScene(gen); if(!live(gen)) return; confetti();
     await sleep(1200); if(!live(gen)) return;
     document.body.classList.remove("platescene");
-    await sayW(`The parrot got ${o.n} parts out of ${o.d}: ${o.n}/${o.d}. And ${o.d-o.n} part out of ${o.d} is left. I'll eat the remaining parts!`,"","noori",gen); if(!live(gen)) return;
+    await sayW(`The parrot got ${o.n} parts out of ${o.d}: ${o.n}/${o.d}. And ${o.d-o.n} part out of ${o.d} is left.`,"","noori",gen); if(!live(gen)) return;
     await sayW("Now we can cut, top and serve! Here comes the next order!","good","billu",gen); if(!live(gen)) return;
     S.tut=null; S.i=0; SAUCE(()=>loadOrder()); return; }   // after the confetti has landed, the sauce brings the first real order
   document.body.classList.add("platescene");   // the Served / Left plates need no instruction box
@@ -3031,7 +3044,9 @@ async function runLearning(ok){
   lStage(`<div class="li" id="lSlot"></div>`,"denom");
   { const s=say("noori","The bottom number is the denominator. It tells us how many equal parts to cut.",42000), fin=tutNext;   // the line waits for all three pizzas
     for(const [nn,d] of [[2,3],[4,5],[3,8]]){ $("lSlot").innerHTML=`${lPizzaHTML("lD")}<div id="lDc">${lCall(lCard(nn,d,"fd"),"d")}</div>`; lDraw($("lD"),d);   // review 3: the whole fraction, the bottom number highlighted (the same pattern as the numerator)   // the card stands beside the pizza the whole time
-      await lCut($("lD"),{ms:180,pause:120,step:150,hold:400}); if(!ok()) return; lPulse($("lD")); if(window.KSFX) KSFX.play("sparkle",{vol:.25}); await wait(250); if(!ok()) return; }   // review 8: quicker cuts, so the three pizzas fit the line (they ran on for 24 s after it)
+      // review 11: calmer, one thing at a time: the number and its label first, then the cut, then the count
+      await wait(650); if(!ok()) return;
+      await lCut($("lD"),{ms:320,pause:350,step:280,hold:900}); if(!ok()) return; lPulse($("lD")); if(window.KSFX) KSFX.play("sparkle",{vol:.25}); await wait(700); if(!ok()) return; }
     await endLine(s,fin); if(!ok()) return; }
   // 9. the numerator: one pizza at a time: one half goes to Chintu, then 2/3, then 3/5
   // the card on the left, the pizza in the middle, Chintu (the whole monkey) on the right: his half flies over to him.
@@ -3043,8 +3058,8 @@ async function runLearning(ok){
     for(const [d,n] of [[2,1],[3,2],[5,3]]){
       if(!first){ $("lHw").firstElementChild.outerHTML=lCall(lCard(n,d,"big fn","lH"),"n",true); } first=false;
       $("lSlot").innerHTML=`${lPizzaHTML("lN")}`; lDraw($("lN"),d,{cut:true}); const P=$("lN");
-      await wait(200); for(let i=0;i<n;i++){ lTop(P,i); lLit(P,i); await wait(240); }   // review 8: quicker, so the three pizzas fit the line
-      await wait(500); if(!ok()) return; }
+      await wait(650); for(let i=0;i<n;i++){ lTop(P,i); lLit(P,i); await wait(420); }   // review 11: calmer: the number first, then the parts one by one
+      await wait(900); if(!ok()) return; }
     await endLine(s,fin); if(!ok()) return; }
   // 10. 2/3, read two ways
   lStage(`<div class="li row">${lPizzaHTML("lA")}<div class="li">${lCard(2,3,"big")}</div></div><img class="lbillu" src="${A}billu_happy.webp" alt="Billu">`);
@@ -5091,12 +5106,12 @@ html body .fr b.blink{display:inline-block;animation:numPulse .65s ease-in-out 5
       pick(){ K("pick"); }, plop(){ K("plop",{rate:.92+Math.random()*.2}); }, pop(){ K("unplop"); },
       tick(i){ K("tick",{rate:1+(i||0)*.06}); }, cut(){ K("cut",{rate:.95+Math.random()*.1}); }, thunk(){ K("press"); },
       good(){ K("correct"); K("chimes",{delay:.25}); },   // review 6: no "yay" after a right answer (the confetti is enough)
-      bad(){ K("wrong"); }, win(){ K("fanfare"); K("cheer",{delay:.3}); },
+      bad(){ K("wrong"); }, win(){ K("fanfare"); },   /* review 11: no "yay" */
       drum(){ K("drumroll"); } });
     Sound._old=o; }
   if(typeof SFX==="object"){
     const quiet=()=>window.STORY_RW&&STORY_RW.ff;
-    const map={whoosh:()=>K("swish"),chomp:()=>{ K("chomp"); K("munch",{delay:.35}); },ding:()=>K("bell"),cheer:()=>{ K("cheer"); K("applause",{delay:.4,vol:.25}); },
+    const map={whoosh:()=>K("swish"),chomp:()=>{ K("chomp"); K("munch",{delay:.35}); },ding:()=>K("bell"),cheer:()=>{ K("applause",{vol:.3}); },
       pop:()=>K("tap"),roll:()=>K("cut"),paper:()=>K("swish"),boing:()=>K("wrong"),jingle:()=>K("sparkle"),step:()=>{}};
     Object.keys(map).forEach(k=>{ SFX[k]=function(){ if(!quiet()) map[k](); }; }); }
   // the confetti bursts with a cheer
@@ -5629,10 +5644,10 @@ window.plateScene=async function(gen){
   const port=document.documentElement.classList.contains("portrait"), vRail=tr.width&&tr.height>tr.width;   // design pass: the star row now sits beside Pause while serving
   const L=Math.max(M,(vRail?tr.right:0)+M), R=port?innerWidth-M:Math.min(innerWidth-M,hdr.width?hdr.left-12:innerWidth-M), T=Math.max(M,card.bottom+M*.6), B=port?innerHeight-M-doneH-12:innerHeight-M;
   const gap=port?M:Math.max(M*1.6,doneW+2*M), availW=R-L, availH=B-T-LBL;   // portrait: NEXT sits under the labels, so the plate and board stand close together
-  const mid=innerWidth/2;   // NEXT stands at the centre: the plate to its left, the board to its right
-  const s=Math.min(1,(mid-gap/2-L)/plateW1,(R-mid-gap/2)/br.width,availH/Math.max(br.height,plateW1*630/600));
+  const mid=innerWidth/2;   // NEXT stands at the centre. Review 11: as in the lesson, the board (what is left) on the left, the plate (served) on the right
+  const s=Math.min(1,(R-mid-gap/2)/plateW1,(mid-gap/2-L)/br.width,availH/Math.max(br.height,plateW1*630/600));
   const bW=br.width*s, pW=plateW1*s, pH=pW*630/600;
-  const plateCx=Math.max(L+pW/2,mid-gap/2-pW/2-Math.max(0,(mid-gap/2-L-pW)/3)), boardCx=Math.min(R-bW/2,mid+gap/2+bW/2+Math.max(0,(R-mid-gap/2-bW)/3)), cy=T+availH/2;
+  const plateCx=Math.min(R-pW/2,mid+gap/2+pW/2+Math.max(0,(R-mid-gap/2-pW)/3)), boardCx=Math.max(L+bW/2,mid-gap/2-bW/2-Math.max(0,(mid-gap/2-L-bW)/3)), cy=T+availH/2;
   // move and scale the board as one piece (its slices and the served slices keep one size)
   const c0={x:br.left+br.width/2,y:br.top+br.height/2}, dx=boardCx-c0.x, dy=cy-c0.y;
   // where the served slices lay: a faint dusting of flour and a dashed outline, so the gap reads as "a slice was here"
@@ -5740,8 +5755,8 @@ setInterval(sweep,400); sweep();
 })();
 </script>
 
-<link rel="stylesheet" href="assets/ui/design.css?v=ds28">
-<script src="assets/ui/design.js?v=ds28"></script>
-<script src="assets/ui/focus.js?v=ds28"></script>
+<link rel="stylesheet" href="assets/ui/design.css?v=ds33">
+<script src="assets/ui/design.js?v=ds33"></script>
+<script src="assets/ui/focus.js?v=ds33"></script>
 </body>
 </html>
